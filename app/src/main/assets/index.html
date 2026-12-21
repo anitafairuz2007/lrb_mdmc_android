@@ -1,0 +1,3305 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>LRB-MDMC Kota Pekalongan · Command Center</title>
+  <meta name="theme-color" content="#0B192C">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            navy: {
+              950: '#071120',
+              900: '#0B192C',
+              800: '#0F2557',
+              700: '#163370',
+              600: '#1E3A8A',
+              DEFAULT: '#0F2557'
+            },
+            brand: {
+              50: '#FFF7ED',
+              100: '#FFEDD5',
+              200: '#FED7AA',
+              400: '#FB923C',
+              500: '#F97316',
+              600: '#EA580C',
+              700: '#C2410C',
+              DEFAULT: '#F97316',
+              hover: '#EA580C',
+              soft: '#FFF7ED'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace']
+          },
+          boxShadow: {
+            card: '0 1px 2px rgba(11, 25, 44, 0.04), 0 6px 20px rgba(11, 25, 44, 0.05)',
+            elevated: '0 12px 32px rgba(11, 25, 44, 0.14)',
+            orange: '0 8px 22px rgba(249, 115, 22, 0.30)'
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: #F4F6FA;
+      color: #0F172A;
+      font-family: 'Inter', system-ui, sans-serif;
+      padding-bottom: 92px;
+      overflow-x: hidden;
+    }
+
+    /* Subtle tactical grid pattern for navy hero surfaces */
+    .bg-navy-grid {
+      background-color: #0B192C;
+      background-image:
+        radial-gradient(circle at 85% 18%, rgba(249, 115, 22, 0.28) 0%, transparent 45%),
+        radial-gradient(circle at 12% 90%, rgba(30, 58, 138, 0.55) 0%, transparent 50%),
+        linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+    }
+
+    .bg-hero-banner {
+      background:
+        radial-gradient(circle at 92% 15%, rgba(249, 115, 22, 0.36) 0%, transparent 42%),
+        radial-gradient(circle at 5% 100%, rgba(30, 58, 138, 0.7) 0%, transparent 55%),
+        linear-gradient(125deg, #071120 0%, #0F2557 58%, #163370 100%);
+    }
+
+    /* Section transitions */
+    .section { display: none; }
+    .section.active { display: block; animation: sectionIn 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+    @keyframes sectionIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Loaders */
+    .spinner {
+      border: 3px solid #E2E8F0;
+      border-top-color: #F97316;
+      border-radius: 999px;
+      width: 28px; height: 28px;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .skeleton {
+      background: linear-gradient(90deg, #E6EAF2 25%, #F4F6FA 50%, #E6EAF2 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.35s ease-in-out infinite;
+      border-radius: 0.9rem;
+    }
+    @keyframes shimmer { to { background-position: -200% 0; } }
+
+    /* Badges */
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 10px; border-radius: 999px;
+      font-size: 11px; font-weight: 600; line-height: 1.3;
+      white-space: nowrap;
+    }
+    .badge-aktif { background: #DCFCE7; color: #166534; }
+    .badge-baik  { background: #DBEAFE; color: #1E40AF; }
+    .badge-rusak { background: #FEE2E2; color: #991B1B; }
+    .badge-siaga { background: #FEF3C7; color: #92400E; }
+
+    /* Scrollbar refinement */
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+
+    /* Desktop collapsible sidebar */
+    :root { --sidebar-w: 264px; }
+    body.sidebar-collapsed { --sidebar-w: 80px; }
+
+    @media (min-width: 1024px) {
+      body { padding-bottom: 0; padding-left: var(--sidebar-w); transition: padding-left 0.25s cubic-bezier(0.4, 0, 0.2, 1); }
+      body.login-active { padding-left: 0 !important; }
+      #desktopSidebar { width: var(--sidebar-w); transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1); }
+    }
+
+    body.sidebar-collapsed .sb-hide { display: none !important; }
+    body.sidebar-collapsed .sb-center { justify-content: center !important; padding-left: 0 !important; padding-right: 0 !important; }
+    body.sidebar-collapsed .sb-collapse-icon { transform: rotate(180deg); }
+
+    /* Sidebar active pill */
+    .sidebar-item {
+      position: relative;
+      transition: all 0.18s ease;
+    }
+    .sidebar-item.active {
+      background: linear-gradient(90deg, #F97316 0%, #EA580C 100%);
+      color: #FFFFFF;
+      font-weight: 600;
+      box-shadow: 0 6px 18px rgba(249, 115, 22, 0.32);
+    }
+    .sidebar-item .sb-icon-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      flex-shrink: 0;
+      background: linear-gradient(180deg, rgba(255,255,255,0.96) 0%, rgba(226,232,240,0.92) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,1), 0 4px 10px rgba(0, 0, 0, 0.26);
+      transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .sidebar-item .sb-icon-badge .icon-3d {
+      width: 24px;
+      height: 24px;
+      filter: drop-shadow(0 2px 3px rgba(7, 17, 32, 0.22));
+      transition: transform 0.22s ease;
+    }
+    .sidebar-item:hover .sb-icon-badge .icon-3d {
+      transform: translateY(-1px) scale(1.05);
+    }
+    .sidebar-item.active .sb-icon-badge {
+      background: #FFFFFF !important;
+      border-color: rgba(255, 255, 255, 1) !important;
+      box-shadow: 0 5px 14px rgba(154, 52, 18, 0.38), inset 0 -2px 0 rgba(249, 115, 22, 0.25);
+    }
+
+    /* Mobile floating modern 3D Formal Dock */
+    .nav-item {
+      position: relative;
+      color: #64748B;
+      transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .nav-item .nav-icon-wrap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 42px;
+      height: 38px;
+      border-radius: 13px;
+      background: linear-gradient(180deg, #FFFFFF 0%, #EEF2F7 100%);
+      border: 1px solid #E2E8F0;
+      box-shadow: 0 2px 6px rgba(11, 25, 44, 0.07), inset 0 1.5px 0 #FFFFFF, inset 0 -1.5px 0 rgba(148, 163, 184, 0.2);
+      transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .nav-item .nav-icon-wrap .icon-3d {
+      width: 26px;
+      height: 26px;
+      filter: drop-shadow(0 2px 4px rgba(11, 25, 44, 0.18));
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .nav-item.active {
+      color: #0F2557;
+      font-weight: 700;
+    }
+    .nav-item.active::after {
+      content: "";
+      display: block;
+      width: 14px;
+      height: 2.5px;
+      border-radius: 999px;
+      margin-top: 3px;
+      background: linear-gradient(90deg, #F97316, #EA580C);
+    }
+    .nav-item.active .nav-icon-wrap {
+      transform: translateY(-7px) scale(1.08);
+      background: linear-gradient(180deg, #FFFFFF 0%, #FFF7ED 100%);
+      border-color: #FED7AA;
+      box-shadow: 0 10px 20px rgba(11, 25, 44, 0.2), inset 0 1.5px 0 #FFFFFF, inset 0 -2px 0 rgba(249, 115, 22, 0.35);
+    }
+    .nav-item.active .nav-icon-wrap .icon-3d {
+      transform: scale(1.05);
+      filter: drop-shadow(0 4px 6px rgba(11, 25, 44, 0.25));
+    }
+
+        /* Leaflet rounded integration */
+    .leaflet-container { font-family: 'Inter', sans-serif !important; }
+
+    /* Prevent iOS zoom on input */
+    input, select, textarea { font-size: 15px !important; }
+
+    /* Tabular numbers for KPI & timestamps */
+    .tabular { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="login-active antialiased selection:bg-brand-500/20 selection:text-navy-900">
+
+<!-- ============ GLOBAL LOADING OVERLAY ============ -->
+<div id="loadingOverlay" class="hidden fixed inset-0 z-[120] bg-navy-950/55 backdrop-blur-xs flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl shadow-elevated px-6 py-4 flex items-center gap-4 border border-slate-100 max-w-xs w-full">
+    <div class="spinner flex-shrink-0"></div>
+    <div class="min-w-0">
+      <p id="loadingText" class="text-sm font-bold text-navy-900 truncate">Memproses data...</p>
+      <p class="text-[11px] text-slate-500">Menghubungkan ke server</p>
+    </div>
+  </div>
+</div>
+
+<!-- ============ LOGIN SCREEN ============ -->
+<div id="loginScreen" class="fixed inset-0 z-[100] bg-navy-grid overflow-y-auto">
+  <div class="min-h-screen flex items-center justify-center p-4 sm:p-6">
+    <div class="w-full max-w-md rounded-3xl overflow-hidden shadow-2xl border border-white/10 bg-white">
+      <div class="p-7 sm:p-8 flex flex-col justify-center bg-white">
+        <!-- Logo Header -->
+        <div class="flex items-center gap-3 mb-7 pb-5 border-b border-slate-100">
+          <div class="w-12 h-12 rounded-2xl bg-slate-50 border border-slate-200 p-1.5 flex items-center justify-center flex-shrink-0">
+            <img src="https://i.imgur.com/anJEdHu.png" alt="Logo LRB-MDMC" class="w-full h-full object-contain" onerror="this.style.display='none'">
+          </div>
+          <div>
+            <h1 class="font-display text-xl font-extrabold text-navy-900 leading-tight">LRB-MDMC</h1>
+            <p class="text-xs font-medium text-slate-500">Kota Pekalongan · Sistem Kebencanaan</p>
+          </div>
+        </div>
+
+        <div class="mb-7">
+          <span class="inline-block text-[11px] font-bold uppercase tracking-wider text-brand-600 bg-brand-50 px-2.5 py-1 rounded-md mb-2">
+            Autentikasi Anggota
+          </span>
+          <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-navy-900 tracking-tight">Masuk ke Dashboard</h2>
+          <p class="text-sm text-slate-500 mt-1.5">Gunakan NBM/NIA dan PIN terdaftar untuk mengakses fitur penuh.</p>
+        </div>
+
+        <form onsubmit="event.preventDefault(); doLogin();" class="space-y-4">
+          <div>
+            <label for="loginNBM" class="block text-xs font-semibold text-slate-700 mb-1.5">NBM / NIA</label>
+            <div class="relative">
+              <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+              </span>
+              <input id="loginNBM" type="text" autocomplete="username" placeholder="Masukkan NBM / NIA"
+                     class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 outline-none transition text-navy-900">
+            </div>
+          </div>
+
+          <div>
+            <label for="loginPIN" class="block text-xs font-semibold text-slate-700 mb-1.5">PIN Keamanan</label>
+            <div class="relative">
+              <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+              </span>
+              <input id="loginPIN" type="password" autocomplete="current-password" placeholder="••••"
+                     class="w-full pl-10 pr-12 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 outline-none transition text-navy-900 tracking-widest">
+              <button type="button" onclick="togglePinVisibility()" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-navy-800 p-1" aria-label="Tampilkan PIN">
+                <svg id="pinEyeIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <button type="submit"
+                  class="w-full bg-brand-500 hover:bg-brand-600 active:scale-[0.99] text-white font-bold py-3 rounded-xl shadow-orange transition flex items-center justify-center gap-2">
+            <span>MASUK SEKARANG</span>
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+          </button>
+        </form>
+
+        <div class="relative my-5">
+          <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-slate-200"></div></div>
+          <div class="relative flex justify-center text-[11px] font-medium"><span class="bg-white px-3 text-slate-400">atau akses cepat</span></div>
+        </div>
+
+        <button onclick="enterGuest()"
+                class="w-full bg-navy-900/5 hover:bg-navy-900/10 text-navy-900 font-semibold py-3 rounded-xl text-sm border border-navy-900/10 transition">
+          Masuk sebagai Tamu (Mode Baca)
+        </button>
+
+        <div id="loginMsg" class="mt-3 text-xs text-center min-h-[18px]"></div>
+        <p class="text-[11px] text-center text-slate-400 mt-6">© 2026 LRB-MDMC Kota Pekalongan · Sistem Manajemen Kebencanaan</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MAIN APP SHELL ============ -->
+<div id="mainApp" class="hidden min-h-screen flex flex-col">
+
+  <!-- DESKTOP COLLAPSIBLE SIDEBAR (lg+) -->
+  <aside id="desktopSidebar" class="hidden lg:flex fixed top-0 left-0 h-screen bg-navy-900 text-white flex-col z-40 shadow-elevated border-r border-white/5">
+    <!-- Brand Header -->
+    <div class="h-[72px] px-4 border-b border-white/10 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-3 min-w-0 sb-center">
+        <div class="w-10 h-10 rounded-xl bg-navy-800 border border-white/15 p-1.5 flex items-center justify-center flex-shrink-0 shadow-sm">
+          <img src="https://i.imgur.com/vdG642O.png" alt="Logo" class="w-full h-full object-contain" onerror="this.style.display='none'">
+        </div>
+        <div class="min-w-0 sb-hide">
+          <h2 class="font-display font-extrabold text-[15px] leading-tight tracking-tight truncate">LRB-MDMC</h2>
+          <p class="text-[10px] text-orange-300 font-semibold uppercase tracking-wider truncate">Pekalongan</p>
+        </div>
+      </div>
+      <button onclick="toggleSidebar()" class="sb-hide w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-300 hover:text-white transition" title="Perkecil Sidebar">
+        <svg class="sb-collapse-icon w-4 h-4 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+      </button>
+    </div>
+
+    <!-- Collapse reopen button when collapsed -->
+    <button onclick="toggleSidebar()" class="hidden [body.sidebar-collapsed_&]:flex mx-auto mt-3 w-9 h-9 rounded-xl bg-white/10 hover:bg-brand-500 items-center justify-center text-slate-300 hover:text-white transition" title="Perluas Sidebar">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+    </button>
+
+    <!-- Nav Links -->
+    <div class="flex-1 px-3 py-5 overflow-y-auto custom-scroll space-y-6">
+      <div>
+        <p class="sb-hide px-3 mb-2 text-[10px] font-bold uppercase tracking-widest text-slate-400">Operasional</p>
+        <nav class="space-y-1.5">
+          <button onclick="switchSection('dashboard')" class="sidebar-item sb-center active w-full flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm text-slate-200 hover:bg-white/10 hover:text-white" title="Dashboard">
+            <span class="sb-icon-badge"><svg class="icon-3d" viewBox="0 0 32 32" fill="none">
+              <defs>
+                <linearGradient id="sb_fRoof" x1="4" y1="4" x2="28" y2="18" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#334155"/><stop offset="50%" stop-color="#0F2557"/><stop offset="100%" stop-color="#071120"/>
+                </linearGradient>
+                <linearGradient id="sb_fWall" x1="6" y1="13" x2="26" y2="28" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#F8FAFC"/><stop offset="100%" stop-color="#CBD5E1"/>
+                </linearGradient>
+                <linearGradient id="sb_fAcc" x1="12" y1="18" x2="20" y2="28" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#FB923C"/><stop offset="100%" stop-color="#C2410C"/>
+                </linearGradient>
+              </defs>
+              <rect x="6.5" y="13" width="19" height="14.5" rx="3" fill="url(#sb_fWall)"/>
+              <path d="M6.5 23.8h19v.7a3 3 0 01-3 3h-13a3 3 0 01-3-3v-.7z" fill="#94A3B8" fill-opacity="0.35"/>
+              <path d="M3.5 14.2L14.5 4.9a2.3 2.3 0 013 0l11 9.3a1.5 1.5 0 01-1 2.7H4.5a1.5 1.5 0 01-1-2.7z" fill="url(#sb_fRoof)"/>
+              <path d="M6.8 14L15.4 6.7a.9.9 0 011.2 0l3.7 3.1" stroke="#E2E8F0" stroke-opacity="0.45" stroke-width="1.2" stroke-linecap="round"/>
+              <rect x="12.5" y="18.8" width="7" height="8.7" rx="1.8" fill="url(#sb_fAcc)"/>
+              <circle cx="17.6" cy="23.2" r="0.8" fill="#FFF7ED"/>
+            </svg></span>
+            <span class="sb-hide truncate">Dashboard</span>
+          </button>
+          <button onclick="switchSection('relawan')" class="sidebar-item sb-center w-full flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm text-slate-200 hover:bg-white/10 hover:text-white" title="Direktori Relawan">
+            <span class="sb-icon-badge"><svg class="icon-3d" viewBox="0 0 32 32" fill="none">
+              <defs>
+                <radialGradient id="sb_fuH1" cx="35%" cy="30%" r="68%">
+                  <stop offset="0%" stop-color="#64748B"/><stop offset="55%" stop-color="#1E3A8A"/><stop offset="100%" stop-color="#0B192C"/>
+                </radialGradient>
+                <linearGradient id="sb_fuB1" x1="4" y1="17" x2="21" y2="28" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#1E3A8A"/><stop offset="100%" stop-color="#071120"/>
+                </linearGradient>
+                <radialGradient id="sb_fuH2" cx="35%" cy="30%" r="68%">
+                  <stop offset="0%" stop-color="#FDBA74"/><stop offset="55%" stop-color="#F97316"/><stop offset="100%" stop-color="#9A3412"/>
+                </radialGradient>
+                <linearGradient id="sb_fuB2" x1="16" y1="18" x2="29" y2="28" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#EA580C"/><stop offset="100%" stop-color="#9A3412"/>
+                </linearGradient>
+              </defs>
+              <circle cx="22" cy="12" r="3.9" fill="url(#sb_fuH2)"/>
+              <path d="M16.5 25c0-3.3 2.5-5.8 5.5-5.8s5.5 2.5 5.5 5.8a2 2 0 01-2 2h-7a2 2 0 01-2-2z" fill="url(#sb_fuB2)"/>
+              <circle cx="12.5" cy="10.2" r="5.1" fill="url(#sb_fuH1)"/>
+              <path d="M4.2 25.5c0-4.3 3.7-7.6 8.3-7.6s8.3 3.3 8.3 7.6a2.3 2.3 0 01-2.3 2.3h-12a2.3 2.3 0 01-2.3-2.3z" fill="url(#sb_fuB1)"/>
+              <path d="M8 20.6c1.2-.9 2.8-1.4 4.5-1.4" stroke="#CBD5E1" stroke-opacity="0.55" stroke-width="1.2" stroke-linecap="round"/>
+            </svg></span>
+            <span class="sb-hide truncate">Direktori Relawan</span>
+          </button>
+          <button onclick="switchSection('logistik')" class="sidebar-item sb-center w-full flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm text-slate-200 hover:bg-white/10 hover:text-white" title="Inventaris Logistik">
+            <span class="sb-icon-badge"><svg class="icon-3d" viewBox="0 0 32 32" fill="none">
+              <defs>
+                <linearGradient id="sb_fbTop" x1="5" y1="4" x2="27" y2="15" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#E2E8F0"/><stop offset="100%" stop-color="#94A3B8"/>
+                </linearGradient>
+                <linearGradient id="sb_fbL" x1="4" y1="10" x2="16" y2="29" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#1E3A8A"/><stop offset="100%" stop-color="#0F2557"/>
+                </linearGradient>
+                <linearGradient id="sb_fbR" x1="16" y1="10" x2="28" y2="29" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#0F2557"/><stop offset="100%" stop-color="#071120"/>
+                </linearGradient>
+                <linearGradient id="sb_fbTape" x1="8" y1="6" x2="22" y2="18" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#FDBA74"/><stop offset="100%" stop-color="#EA580C"/>
+                </linearGradient>
+              </defs>
+              <path d="M16 3.6l11.1 6.1L16 15.9 4.9 9.7 16 3.6z" fill="url(#sb_fbTop)"/>
+              <path d="M4.9 9.7L16 15.9v12.2L4.9 22V9.7z" fill="url(#sb_fbL)"/>
+              <path d="M27.1 9.7L16 15.9v12.2L27.1 22V9.7z" fill="url(#sb_fbR)"/>
+              <path d="M10.4 6.7l11.1 6.1-2.5 1.4L7.9 8.1l2.5-1.4z" fill="url(#sb_fbTape)"/>
+              <path d="M19 14.2l2.5-1.4v5.1l-2.5 1.4v-5.1z" fill="#EA580C"/>
+              <path d="M16 15.9v12" stroke="#FFFFFF" stroke-opacity="0.2" stroke-width="0.9"/>
+            </svg></span>
+            <span class="sb-hide truncate">Inventaris Logistik</span>
+          </button>
+        </nav>
+      </div>
+
+      <div>
+        <p class="sb-hide px-3 mb-2 text-[10px] font-bold uppercase tracking-widest text-slate-400">Respons & Jadwal</p>
+        <nav class="space-y-1.5">
+          <button onclick="switchSection('laporan')" class="sidebar-item sb-center w-full flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm text-slate-200 hover:bg-white/10 hover:text-white" title="Laporan Kejadian">
+            <span class="sb-icon-badge"><svg class="icon-3d" viewBox="0 0 32 32" fill="none">
+              <defs>
+                <linearGradient id="sb_ftFace" x1="8" y1="4" x2="25" y2="28" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#FB923C"/><stop offset="50%" stop-color="#EA580C"/><stop offset="100%" stop-color="#9A3412"/>
+                </linearGradient>
+                <linearGradient id="sb_ftRim" x1="3" y1="26" x2="29" y2="28" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#0F2557"/><stop offset="100%" stop-color="#071120"/>
+                </linearGradient>
+              </defs>
+              <path d="M13.3 5.2L3.8 22.8a3 3 0 002.6 4.5h19.2a3 3 0 002.6-4.5L18.7 5.2a3 3 0 00-5.4 0z" fill="url(#sb_ftRim)" transform="translate(0 1.3)"/>
+              <path d="M13.3 4.8L3.8 22.4a3 3 0 002.6 4.5h19.2a3 3 0 002.6-4.5L18.7 4.8a3 3 0 00-5.4 0z" fill="url(#sb_ftFace)"/>
+              <path d="M14.4 6.6L7.3 19.8" stroke="#FFF7ED" stroke-opacity="0.55" stroke-width="1.3" stroke-linecap="round"/>
+              <rect x="14.3" y="10.8" width="3.4" height="8.5" rx="1.7" fill="#FFFFFF"/>
+              <circle cx="16" cy="22.7" r="1.9" fill="#FFFFFF"/>
+            </svg></span>
+            <span class="sb-hide truncate">Laporan Kejadian</span>
+          </button>
+          <button onclick="switchSection('posko')" class="sidebar-item sb-center w-full flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm text-slate-200 hover:bg-white/10 hover:text-white" title="Posko & Piket">
+            <span class="sb-icon-badge"><svg class="icon-3d" viewBox="0 0 32 32" fill="none">
+              <defs>
+                <linearGradient id="sb_fsL" x1="5" y1="3" x2="16" y2="29" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#334155"/><stop offset="45%" stop-color="#1E3A8A"/><stop offset="100%" stop-color="#0B192C"/>
+                </linearGradient>
+                <linearGradient id="sb_fsR" x1="16" y1="3" x2="27" y2="29" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#0F2557"/><stop offset="100%" stop-color="#071120"/>
+                </linearGradient>
+                <linearGradient id="sb_fsChk" x1="11" y1="12" x2="22" y2="20" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#FDBA74"/><stop offset="100%" stop-color="#F97316"/>
+                </linearGradient>
+              </defs>
+              <path d="M16 2.8L5.2 7v8.2c0 6.8 4.4 11.4 10.8 14V2.8z" fill="url(#sb_fsL)"/>
+              <path d="M16 2.8L26.8 7v8.2c0 6.8-4.4 11.4-10.8 14V2.8z" fill="url(#sb_fsR)"/>
+              <path d="M8.3 9.1L15 6.4" stroke="#E2E8F0" stroke-opacity="0.45" stroke-width="1.3" stroke-linecap="round"/>
+              <path d="M11.2 16.2l3.3 3.3 6.6-6.8" stroke="url(#sb_fsChk)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg></span>
+            <span class="sb-hide truncate">Posko & Piket</span>
+          </button>
+          <button onclick="switchSection('agenda')" class="sidebar-item sb-center w-full flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm text-slate-200 hover:bg-white/10 hover:text-white" title="Agenda Kegiatan">
+            <span class="sb-icon-badge"><svg class="icon-3d" viewBox="0 0 32 32" fill="none">
+              <defs>
+                <linearGradient id="sb_fcHead" x1="4" y1="5" x2="28" y2="14" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#1E3A8A"/><stop offset="100%" stop-color="#0B192C"/>
+                </linearGradient>
+                <linearGradient id="sb_fcBody" x1="4" y1="12" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#E2E8F0"/>
+                </linearGradient>
+                <linearGradient id="sb_fcRing" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#FDBA74"/><stop offset="100%" stop-color="#EA580C"/>
+                </linearGradient>
+              </defs>
+              <rect x="4" y="6.8" width="24" height="21.5" rx="4.5" fill="#0B192C" fill-opacity="0.18" transform="translate(0 1)"/>
+              <rect x="4" y="6.8" width="24" height="21.2" rx="4.5" fill="url(#sb_fcBody)"/>
+              <path d="M4 11.3a4.5 4.5 0 014.5-4.5h15a4.5 4.5 0 014.5 4.5v2.2H4v-2.2z" fill="url(#sb_fcHead)"/>
+              <rect x="9.5" y="3.3" width="3" height="6.1" rx="1.5" fill="url(#sb_fcRing)"/>
+              <rect x="19.5" y="3.3" width="3" height="6.1" rx="1.5" fill="url(#sb_fcRing)"/>
+              <rect x="8.8" y="16.5" width="3.4" height="3.4" rx="1" fill="#0F2557" fill-opacity="0.78"/>
+              <rect x="14.3" y="16.5" width="3.4" height="3.4" rx="1" fill="#94A3B8"/>
+              <rect x="19.8" y="16.5" width="3.4" height="3.4" rx="1" fill="#CBD5E1"/>
+              <rect x="8.8" y="21.8" width="3.4" height="3.4" rx="1" fill="#CBD5E1"/>
+              <rect x="14.3" y="21.8" width="3.4" height="3.4" rx="1" fill="#F97316"/>
+              <rect x="19.8" y="21.8" width="3.4" height="3.4" rx="1" fill="#94A3B8"/>
+            </svg></span>
+            <span class="sb-hide truncate">Agenda Kegiatan</span>
+          </button>
+        </nav>
+      </div>
+    </div>
+
+    <!-- User Footer -->
+    <div class="p-3 border-t border-white/10 space-y-2.5">
+      <div class="sb-center p-2.5 rounded-2xl bg-white/5 border border-white/10 flex items-center gap-3">
+        <div id="sidebarAvatar" class="w-9 h-9 rounded-xl bg-brand-500 flex items-center justify-center font-display font-extrabold text-sm flex-shrink-0 shadow-sm">U</div>
+        <div class="min-w-0 flex-1 sb-hide">
+          <p id="sidebarUserName" class="text-xs font-bold truncate text-white">User</p>
+          <p id="sidebarUserRole" class="text-[10px] text-orange-300 font-semibold truncate">Relawan</p>
+        </div>
+      </div>
+      <button onclick="confirmLogout()" class="sb-center w-full flex items-center justify-center gap-2 bg-white/10 hover:bg-rose-600 text-slate-200 hover:text-white py-2.5 rounded-xl text-xs font-semibold transition" title="Keluar Aplikasi">
+        <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+        <span class="sb-hide">Keluar Aplikasi</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- STICKY TOP COMMAND BAR (Desktop & Mobile) -->
+  <header class="sticky top-0 z-30 bg-white/85 backdrop-blur-md border-b border-slate-200/80 h-[64px] lg:h-[72px] px-4 lg:px-8 flex items-center justify-between gap-3">
+    <!-- Left: Mobile Logo / Desktop Breadcrumb -->
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="lg:hidden w-9 h-9 rounded-xl bg-navy-900 p-1.5 flex items-center justify-center flex-shrink-0 shadow-sm">
+        <img src="https://i.imgur.com/vdG642O.png" alt="Logo" class="w-full h-full object-contain" onerror="this.style.display='none'">
+      </div>
+      <div class="min-w-0">
+        <p id="topbarCrumb" class="hidden lg:block text-[10px] font-bold uppercase tracking-widest text-brand-600">Pusat Kendali</p>
+        <h1 id="topbarTitle" class="font-display font-extrabold text-navy-900 text-base lg:text-lg leading-tight truncate">Dashboard Ringkasan</h1>
+      </div>
+    </div>
+
+    <!-- Right: Live Clock, Actions, User -->
+    <div class="flex items-center gap-2 sm:gap-2.5 flex-shrink-0">
+      <div class="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200/70 text-xs font-mono font-semibold text-navy-900 tabular">
+        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+        <span id="liveClock">--:--:-- WIB</span>
+      </div>
+
+      <button onclick="copySitrepWA()" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-navy-900 hover:bg-navy-700 text-white text-xs font-semibold transition">
+        <svg class="w-3.5 h-3.5 text-orange-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+        <span>SITREP</span>
+      </button>
+
+      <button onclick="switchSection('laporan')" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold shadow-orange transition">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+        <span>Lapor</span>
+      </button>
+
+      <!-- Mobile user + logout -->
+      <div class="lg:hidden flex items-center gap-2">
+        <span id="userBadge" class="hidden xs:inline-block text-[11px] font-semibold bg-brand-50 text-brand-700 border border-brand-200 px-2.5 py-1 rounded-full max-w-[120px] truncate"></span>
+        <button onclick="confirmLogout()" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-600 flex items-center justify-center transition" title="Keluar">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="flex-1 w-full max-w-[1380px] mx-auto px-4 py-5 lg:px-8 lg:py-7">
+
+    <!-- ==================== SECTION: DASHBOARD (Bento Grid) ==================== -->
+    <section id="sec-dashboard" class="section active space-y-5">
+
+      <!-- Row 1: Hero Tactical Status Banner -->
+      <div class="bg-hero-banner rounded-3xl p-5 sm:p-6 lg:p-7 text-white shadow-elevated relative overflow-hidden">
+        <div class="absolute right-0 top-0 bottom-0 w-1/2 pointer-events-none opacity-15 hidden md:block">
+          <svg viewBox="0 0 400 200" class="w-full h-full" preserveAspectRatio="none" fill="none">
+            <path d="M0 150 Q100 90 200 130 T400 80" stroke="#F97316" stroke-width="2"/>
+            <path d="M0 170 Q120 110 240 150 T400 110" stroke="#60A5FA" stroke-width="1.5"/>
+          </svg>
+        </div>
+
+        <div class="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+          <div class="space-y-2.5 max-w-2xl">
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="alertStatusChip" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[11px] font-bold uppercase tracking-wide">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                SIAGA POSKO
+              </span>
+              <span class="text-[11px] text-slate-300 font-medium">Kota Pekalongan · Update Otomatis</span>
+            </div>
+            <h2 class="font-display text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight leading-snug">
+              <span id="heroGreeting">Selamat bertugas</span>, <span id="heroUserName" class="text-orange-400">Relawan</span>
+            </h2>
+            <div id="alertCuacaBanner" class="flex items-start sm:items-center gap-2 text-xs sm:text-sm text-slate-200 bg-white/10 border border-white/15 rounded-2xl px-3.5 py-2.5 backdrop-blur-xs">
+              <span id="alertCuacaIcon" class="text-base leading-none mt-0.5 sm:mt-0">🛡️</span>
+              <span id="alertCuacaText">Memeriksa kondisi cuaca &amp; tingkat siaga operasional...</span>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap sm:flex-nowrap items-center gap-2.5 flex-shrink-0">
+            <button onclick="switchSection('laporan')" class="flex-1 sm:flex-initial bg-brand-500 hover:bg-brand-600 text-white font-bold text-xs sm:text-sm px-4 py-3 rounded-xl shadow-orange transition whitespace-nowrap">
+              + Lapor Kejadian
+            </button>
+            <button onclick="copySitrepWA()" class="flex-1 sm:flex-initial bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold text-xs sm:text-sm px-4 py-3 rounded-xl transition whitespace-nowrap">
+              📋 Salin SITREP
+            </button>
+            <button onclick="loadDashboard(); loadCuaca();" class="bg-white/10 hover:bg-white/20 border border-white/20 text-white p-3 rounded-xl transition" title="Muat Ulang Dashboard">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 2: 4 KPI Metric Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 lg:gap-4">
+        <div onclick="switchSection('relawan')" class="cursor-pointer group bg-white rounded-2xl p-4 sm:p-5 shadow-card border border-slate-100 hover:border-brand-300 transition flex flex-col justify-between">
+          <div class="flex items-start justify-between gap-2">
+            <p class="text-xs font-semibold text-slate-500">Relawan Siaga</p>
+            <span class="w-9 h-9 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center group-hover:bg-brand-500 group-hover:text-white transition">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            </span>
+          </div>
+          <div class="mt-3">
+            <p id="statRelawan" class="font-display text-3xl font-extrabold text-navy-900 tabular leading-none">
+              <span class="inline-block w-14 h-8 skeleton"></span>
+            </p>
+            <p class="text-[11px] text-slate-400 mt-1.5 font-medium">Personel status aktif</p>
+          </div>
+        </div>
+
+        <div onclick="switchSection('laporan')" class="cursor-pointer group bg-white rounded-2xl p-4 sm:p-5 shadow-card border border-slate-100 hover:border-brand-300 transition flex flex-col justify-between">
+          <div class="flex items-start justify-between gap-2">
+            <p class="text-xs font-semibold text-slate-500">Kejadian Bulan Ini</p>
+            <span class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center group-hover:bg-rose-600 group-hover:text-white transition">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+            </span>
+          </div>
+          <div class="mt-3">
+            <p id="statKejadian" class="font-display text-3xl font-extrabold text-navy-900 tabular leading-none">
+              <span class="inline-block w-14 h-8 skeleton"></span>
+            </p>
+            <p class="text-[11px] text-slate-400 mt-1.5 font-medium">Total laporan tercatat</p>
+          </div>
+        </div>
+
+        <div onclick="switchSection('logistik')" class="cursor-pointer group bg-white rounded-2xl p-4 sm:p-5 shadow-card border border-slate-100 hover:border-brand-300 transition flex flex-col justify-between">
+          <div class="flex items-start justify-between gap-2">
+            <p class="text-xs font-semibold text-slate-500">Alat Siap Pakai</p>
+            <span class="w-9 h-9 rounded-xl bg-blue-50 text-navy-600 flex items-center justify-center group-hover:bg-navy-800 group-hover:text-white transition">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+            </span>
+          </div>
+          <div class="mt-3">
+            <p id="statAlat" class="font-display text-3xl font-extrabold text-navy-900 tabular leading-none">
+              <span class="inline-block w-20 h-8 skeleton"></span>
+            </p>
+            <p class="text-[11px] text-slate-400 mt-1.5 font-medium">Kondisi baik / total unit</p>
+          </div>
+        </div>
+
+        <div onclick="switchSection('posko')" class="cursor-pointer group bg-navy-900 text-white rounded-2xl p-4 sm:p-5 shadow-card border border-navy-800 hover:border-brand-500 transition flex flex-col justify-between">
+          <div class="flex items-start justify-between gap-2">
+            <p class="text-xs font-semibold text-slate-300">Status Posko</p>
+            <span class="w-9 h-9 rounded-xl bg-white/10 text-orange-400 flex items-center justify-center">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+            </span>
+          </div>
+          <div class="mt-3">
+            <p id="statPosko" class="font-display text-2xl font-extrabold text-emerald-400 flex items-center gap-2 leading-none">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span> SIAGA
+            </p>
+            <p class="text-[11px] text-slate-300 mt-2 font-medium">Klik untuk jadwal & piket →</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 3: Asymmetric Bento (8 Col Map + 4 Col Weather & Agenda) -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <!-- Map Panel -->
+        <div class="xl:col-span-8 bg-white rounded-3xl p-4 sm:p-5 shadow-card border border-slate-100 flex flex-col">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3.5">
+            <div>
+              <h3 class="font-display font-bold text-navy-900 text-base flex items-center gap-2">
+                <span class="w-2 h-5 rounded-full bg-brand-500"></span>
+                Peta Rawan Bencana Interaktif
+              </h3>
+              <p class="text-[11px] text-slate-500 ml-4">Zona merah Kota Pekalongan, layer BNPB, dan gempa BMKG</p>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button onclick="toggleHazardLayer('banjir', this)" class="hazard-btn text-[11px] font-bold px-2.5 py-1.5 rounded-xl bg-rose-600 text-white shadow-xs transition">
+                🌊 Banjir/Rob
+              </button>
+              <button onclick="toggleHazardLayer('longsor', this)" class="hazard-btn text-[11px] font-bold px-2.5 py-1.5 rounded-xl bg-amber-500 text-white shadow-xs transition">
+                ⛰️ Longsor
+              </button>
+              <button onclick="toggleHazardLayer('gempa', this)" class="hazard-btn text-[11px] font-bold px-2.5 py-1.5 rounded-xl bg-indigo-600 text-white shadow-xs transition">
+                📳 Gempa BMKG
+              </button>
+              <button onclick="toggleHazardLayer('inarisk', this)" class="hazard-btn text-[11px] font-bold px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-600 border border-slate-200 transition">
+                🛰️ InaRISK
+              </button>
+            </div>
+          </div>
+
+          <div id="petaBencana" class="w-full h-[360px] sm:h-[420px] rounded-2xl border border-slate-200 overflow-hidden z-10"></div>
+
+          <div id="infoGempaBMKG" class="mt-3 p-3 rounded-2xl bg-indigo-50/75 border border-indigo-100 text-xs text-indigo-900 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <span>🔄 Memuat data gempa terkini dari API resmi BMKG...</span>
+          </div>
+        </div>
+
+        <!-- Right Rail: Weather + Upcoming Agenda -->
+        <div class="xl:col-span-4 flex flex-col gap-5">
+          <!-- Weather Widget -->
+          <div class="bg-white rounded-3xl p-5 shadow-card border border-slate-100">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h3 class="font-display font-bold text-navy-900 text-base">Cuaca Pekalongan</h3>
+                <p class="text-[11px] text-slate-400">Open-Meteo · Auto-update 30 menit</p>
+              </div>
+              <button onclick="loadCuaca()" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-brand-50 hover:text-brand-600 text-slate-600 flex items-center justify-center transition" title="Perbarui Cuaca">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              </button>
+            </div>
+            <div id="cuacaContent" class="text-sm"><div class="h-36 skeleton"></div></div>
+          </div>
+
+          <!-- Agenda Terdekat Widget -->
+          <div class="bg-white rounded-3xl p-5 shadow-card border border-slate-100 flex-1 flex flex-col">
+            <div class="flex items-center justify-between mb-3.5">
+              <div>
+                <h3 class="font-display font-bold text-navy-900 text-base">Agenda Terdekat</h3>
+                <p class="text-[11px] text-slate-400">Rencana kegiatan tim</p>
+              </div>
+              <button onclick="switchSection('agenda')" class="text-xs font-bold text-brand-600 hover:text-brand-700 bg-brand-50 px-2.5 py-1 rounded-lg transition">
+                Kalender →
+              </button>
+            </div>
+            <div id="dashAgendaPreview" class="space-y-2.5 flex-1"><div class="h-28 skeleton"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 4: Kecamatan Analytics + Multi-source News -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <div class="xl:col-span-5 bg-white rounded-3xl p-5 shadow-card border border-slate-100">
+          <h3 class="font-display font-bold text-navy-900 text-base flex items-center gap-2">
+            <span class="w-2 h-5 rounded-full bg-navy-800"></span>
+            Kejadian per Kecamatan
+          </h3>
+          <p class="text-[11px] text-slate-400 ml-4 mb-4">Akumulasi sebaran wilayah laporan</p>
+          <div id="grafikKec" class="space-y-3.5"><div class="h-36 skeleton"></div></div>
+        </div>
+
+        <div class="xl:col-span-7 bg-white rounded-3xl p-5 shadow-card border border-slate-100">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+            <div>
+              <h3 class="font-display font-bold text-navy-900 text-base flex items-center gap-2">
+                <span class="w-2 h-5 rounded-full bg-brand-500"></span>
+                Info Bencana & Kebencanaan
+              </h3>
+              <p class="text-[11px] text-slate-400 ml-4">Agregasi BMKG · MDMC · Lokal Pekalongan</p>
+            </div>
+            <button onclick="loadBerita()" class="self-start sm:self-auto text-xs font-semibold bg-slate-100 hover:bg-brand-50 hover:text-brand-600 text-slate-700 px-3 py-1.5 rounded-xl transition">
+              🔄 Refresh Berita
+            </button>
+          </div>
+          <div id="beritaContent" class="text-sm"><div class="h-40 skeleton"></div></div>
+          <p id="beritaLastUpdate" class="text-[10px] text-slate-400 text-right mt-3"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION: RELAWAN ==================== -->
+    <section id="sec-relawan" class="section space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="font-display text-2xl font-extrabold text-navy-900">Direktori Relawan</h2>
+          <p id="countRelawan" class="text-xs text-slate-500 mt-0.5">0 relawan ditemukan</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <!-- View Toggle -->
+          <div class="inline-flex bg-slate-200/80 p-1 rounded-xl">
+            <button id="relViewGrid" onclick="setRelawanView('grid')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-navy-900 shadow-xs transition">Kartu</button>
+            <button id="relViewTable" onclick="setRelawanView('table')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 transition">Tabel</button>
+          </div>
+          <button id="btnAddRelawan" onclick="showModalRelawan()"
+                  class="hidden bg-brand-500 hover:bg-brand-600 text-white px-4 py-2 rounded-xl text-xs sm:text-sm font-bold shadow-orange transition">
+            + Tambah Relawan
+          </button>
+        </div>
+      </div>
+
+      <!-- Mini Stats -->
+      <div class="grid grid-cols-3 gap-3">
+        <div class="bg-white rounded-2xl p-3.5 shadow-card border border-slate-100">
+          <p class="text-[11px] font-medium text-slate-500">Total Relawan</p>
+          <p id="relStatTotal" class="font-display text-xl sm:text-2xl font-extrabold text-navy-900 tabular mt-0.5">0</p>
+        </div>
+        <div class="bg-white rounded-2xl p-3.5 shadow-card border border-slate-100">
+          <p class="text-[11px] font-medium text-slate-500">Status Aktif</p>
+          <p id="relStatAktif" class="font-display text-xl sm:text-2xl font-extrabold text-emerald-600 tabular mt-0.5">0</p>
+        </div>
+        <div class="bg-white rounded-2xl p-3.5 shadow-card border border-slate-100">
+          <p class="text-[11px] font-medium text-slate-500">Non-Aktif</p>
+          <p id="relStatNon" class="font-display text-xl sm:text-2xl font-extrabold text-rose-600 tabular mt-0.5">0</p>
+        </div>
+      </div>
+
+      <!-- Filter Bar -->
+      <div class="bg-white rounded-2xl p-4 shadow-card border border-slate-100 grid grid-cols-1 md:grid-cols-12 gap-2.5">
+        <div class="md:col-span-5 relative">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          <input id="searchRelawan" oninput="renderRelawan()" type="text" placeholder="Cari nama relawan..."
+                 class="w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:bg-white focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 transition">
+        </div>
+        <select id="filterKec" onchange="renderRelawan()" class="md:col-span-3 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-brand-500">
+          <option value="">Semua Kecamatan</option>
+          <option>Pekalongan Barat</option>
+          <option>Pekalongan Timur</option>
+          <option>Pekalongan Utara</option>
+          <option>Pekalongan Selatan</option>
+        </select>
+        <select id="filterSpec" onchange="renderRelawan()" class="md:col-span-2 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-brand-500">
+          <option value="">Semua Keahlian</option>
+          <option>Vertical Rescue</option>
+          <option>Water Rescue</option>
+          <option>Navigasi Darat</option>
+          <option>MFR</option>
+          <option>Dapur Umum</option>
+          <option>Pusdatin</option>
+          <option>Psikososial</option>
+          <option>Logistik</option>
+        </select>
+        <button id="btnSortRelawan" onclick="toggleSortRelawan()"
+                class="md:col-span-2 px-3 py-2.5 bg-navy-900 hover:bg-navy-700 text-white rounded-xl text-xs font-bold transition whitespace-nowrap">
+          🔤 A → Z
+        </button>
+      </div>
+
+      <div id="listRelawan" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5"></div>
+    </section>
+
+    <!-- ==================== SECTION: LOGISTIK ==================== -->
+    <section id="sec-logistik" class="section space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="font-display text-2xl font-extrabold text-navy-900">Inventaris Logistik &amp; SAR</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Ketersediaan dan kondisi peralatan operasional</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="inline-flex bg-slate-200/80 p-1 rounded-xl">
+            <button id="logViewGrid" onclick="setLogistikView('grid')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-navy-900 shadow-xs transition">Kartu</button>
+            <button id="logViewTable" onclick="setLogistikView('table')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 transition">Tabel</button>
+          </div>
+          <button id="btnAddLogistik" onclick="showModalLogistik()"
+                  class="hidden bg-brand-500 hover:bg-brand-600 text-white px-4 py-2 rounded-xl text-xs sm:text-sm font-bold shadow-orange transition">
+            + Tambah Alat
+          </button>
+        </div>
+      </div>
+
+      <!-- Mini Stats -->
+      <div class="grid grid-cols-3 gap-3">
+        <div class="bg-white rounded-2xl p-3.5 shadow-card border border-slate-100">
+          <p class="text-[11px] font-medium text-slate-500">Jenis Alat</p>
+          <p id="logStatTotal" class="font-display text-xl sm:text-2xl font-extrabold text-navy-900 tabular mt-0.5">0</p>
+        </div>
+        <div class="bg-white rounded-2xl p-3.5 shadow-card border border-slate-100">
+          <p class="text-[11px] font-medium text-slate-500">Kondisi Baik</p>
+          <p id="logStatBaik" class="font-display text-xl sm:text-2xl font-extrabold text-blue-600 tabular mt-0.5">0</p>
+        </div>
+        <div class="bg-white rounded-2xl p-3.5 shadow-card border border-slate-100">
+          <p class="text-[11px] font-medium text-slate-500">Perlu Perbaikan</p>
+          <p id="logStatRusak" class="font-display text-xl sm:text-2xl font-extrabold text-rose-600 tabular mt-0.5">0</p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 shadow-card border border-slate-100 grid grid-cols-1 md:grid-cols-12 gap-2.5">
+        <div class="md:col-span-7 relative">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          <input id="searchLogistik" oninput="renderLogistik()" type="text" placeholder="Cari nama alat, kode barang, atau kategori..."
+                 class="w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:bg-white focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 transition">
+        </div>
+        <select id="filterLogKondisi" onchange="renderLogistik()" class="md:col-span-3 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-brand-500">
+          <option value="">Semua Kondisi</option>
+          <option value="Baik">Baik</option>
+          <option value="Rusak">Rusak</option>
+        </select>
+        <button id="btnSortLogistik" onclick="toggleSortLogistik()"
+                class="md:col-span-2 px-4 py-2.5 bg-navy-900 hover:bg-navy-700 text-white rounded-xl text-xs font-bold whitespace-nowrap transition">
+          🔤 A → Z
+        </button>
+      </div>
+
+      <div id="listLogistik" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5"></div>
+    </section>
+
+    <!-- ==================== SECTION: LAPORAN KEJADIAN ==================== -->
+    <section id="sec-laporan" class="section space-y-5">
+      <div>
+        <h2 class="font-display text-2xl font-extrabold text-navy-900">Laporan Kejadian</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Kirim laporan situasi lapangan lengkap dengan titik koordinat GPS & dokumentasi foto</p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <!-- Form -->
+        <div class="lg:col-span-5 bg-white rounded-3xl p-5 sm:p-6 shadow-card border border-slate-100 lg:sticky lg:top-[92px]">
+          <div class="flex items-center gap-2.5 mb-5 pb-3.5 border-b border-slate-100">
+            <span class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center text-lg">🚨</span>
+            <div>
+              <h3 class="font-display font-bold text-navy-900 text-base leading-tight">Input Laporan Cepat</h3>
+              <p class="text-[11px] text-slate-400">Tersimpan langsung ke database posko</p>
+            </div>
+          </div>
+
+          <div class="space-y-3.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal & Waktu</label>
+                <input id="lapTanggal" type="datetime-local" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:bg-white focus:border-brand-500">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Jenis Bencana</label>
+                <select id="lapJenis" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:bg-white focus:border-brand-500">
+                  <option>Banjir</option><option>Rob</option><option>Angin Kencang</option>
+                  <option>Kebakaran</option><option>Tanah Longsor</option><option>Lainnya</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Lokasi / Kelurahan <span class="text-rose-500">*</span></label>
+              <input id="lapLokasi" type="text" placeholder="Contoh: Kel. Panjangwetan" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:bg-white focus:border-brand-500">
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Kecamatan</label>
+                <select id="lapKec" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:bg-white focus:border-brand-500">
+                  <option>Pekalongan Barat</option><option>Pekalongan Timur</option>
+                  <option>Pekalongan Utara</option><option>Pekalongan Selatan</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Pelapor</label>
+                <input id="lapPelapor" type="text" placeholder="Nama Anda" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:bg-white focus:border-brand-500">
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Dampak / Korban <span class="text-rose-500">*</span></label>
+              <textarea id="lapDampak" rows="3" placeholder="Contoh: 50 KK terdampak, tinggi air ±50cm" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:bg-white focus:border-brand-500"></textarea>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Koordinat GPS</label>
+              <div class="flex items-center gap-2">
+                <input id="lapLat" type="text" placeholder="Latitude" class="flex-1 min-w-0 px-2.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono text-center outline-none focus:border-brand-500">
+                <input id="lapLng" type="text" placeholder="Longitude" class="flex-1 min-w-0 px-2.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono text-center outline-none focus:border-brand-500">
+                <button type="button" onclick="ambilGPS()" class="bg-navy-900 hover:bg-navy-700 text-white px-3.5 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap transition">
+                  📍 GPS
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Foto Dokumentasi</label>
+              <label class="block border-2 border-dashed border-slate-200 hover:border-brand-400 bg-slate-50 hover:bg-brand-50/40 rounded-2xl p-3.5 cursor-pointer transition text-center">
+                <input id="lapFoto" type="file" accept="image/*" capture="environment" class="hidden">
+                <p class="text-xs font-semibold text-navy-900">📷 Pilih atau Ambil Foto</p>
+                <p class="text-[11px] text-slate-400 mt-0.5">Format JPG/PNG dari kamera atau galeri</p>
+              </label>
+              <div id="fotoPreview" class="mt-2.5 hidden relative">
+                <img id="fotoImg" class="w-full max-h-48 object-cover rounded-2xl border border-slate-200">
+                <button type="button" onclick="clearFotoPreview()" class="absolute top-2 right-2 w-7 h-7 rounded-full bg-navy-900/80 text-white text-xs font-bold hover:bg-rose-600 transition">×</button>
+              </div>
+            </div>
+
+            <button onclick="submitLaporan()" class="w-full bg-brand-500 hover:bg-brand-600 text-white font-bold py-3.5 rounded-xl shadow-orange transition">
+              📤 KIRIM LAPORAN KEJADIAN
+            </button>
+          </div>
+        </div>
+
+        <!-- History Timeline -->
+        <div class="lg:col-span-7 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-display font-bold text-navy-900 text-base">Riwayat Laporan Terbaru</h3>
+            <button onclick="loadLaporan()" class="text-xs font-semibold text-brand-600 hover:underline">🔄 Muat Ulang</button>
+          </div>
+          <div id="listLaporan" class="space-y-3"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION: POSKO & PIKET ==================== -->
+    <section id="sec-posko" class="section space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="font-display text-2xl font-extrabold text-navy-900">Posko Siaga &amp; Piket</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Jadwal petugas piket dan catatan operasional harian</p>
+        </div>
+
+        <div class="inline-flex bg-navy-900/5 border border-navy-900/10 rounded-2xl p-1 w-full sm:w-auto">
+          <button onclick="switchPoskoTab('jadwal', this)"
+                  class="posko-tab flex-1 sm:flex-initial px-5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-navy-900 text-white shadow-sm transition">
+            📅 Jadwal Piket
+          </button>
+          <button onclick="switchPoskoTab('laporan', this)"
+                  class="posko-tab flex-1 sm:flex-initial px-5 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-500 hover:text-navy-900 transition">
+            📝 Laporan Piket
+          </button>
+        </div>
+      </div>
+
+      <div id="sub-jadwal" class="space-y-4">
+        <!-- Ringkasan Mini Stats Jadwal -->
+        <div class="grid grid-cols-3 gap-3">
+          <div class="bg-white rounded-2xl p-3.5 shadow-card border border-slate-100">
+            <p class="text-[11px] font-medium text-slate-500">Total Jadwal</p>
+            <p id="jpStatTotal" class="font-display text-xl sm:text-2xl font-extrabold text-navy-900 tabular mt-0.5">0</p>
+          </div>
+          <div class="bg-white rounded-2xl p-3.5 shadow-card border border-slate-100">
+            <p class="text-[11px] font-medium text-slate-500">Shift Sore</p>
+            <p id="jpStatSore" class="font-display text-xl sm:text-2xl font-extrabold text-brand-600 tabular mt-0.5">0</p>
+          </div>
+          <div class="bg-white rounded-2xl p-3.5 shadow-card border border-slate-100">
+            <p class="text-[11px] font-medium text-slate-500">Shift Malam</p>
+            <p id="jpStatMalam" class="font-display text-xl sm:text-2xl font-extrabold text-indigo-700 tabular mt-0.5">0</p>
+          </div>
+        </div>
+
+        <!-- Toolbar: Tambah + View Toggle -->
+        <div class="flex flex-wrap items-center justify-between gap-2.5">
+          <div class="flex items-center gap-2.5">
+            <p class="text-xs sm:text-sm font-medium text-slate-500">Daftar petugas piket terjadwal</p>
+            <button id="btnAddPosko" onclick="showModalPosko()" class="hidden bg-brand-500 hover:bg-brand-600 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-orange transition">
+              + Tambah Jadwal
+            </button>
+          </div>
+          <div class="inline-flex bg-slate-200/80 p-1 rounded-xl flex-shrink-0">
+            <button id="jpViewGrid" onclick="setPoskoView('grid')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-navy-900 shadow-xs transition">Kartu</button>
+            <button id="jpViewTable" onclick="setPoskoView('table')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 transition">Tabel</button>
+          </div>
+        </div>
+
+        <div id="listPosko" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5"></div>
+      </div>
+
+      <div id="sub-laporan" class="hidden space-y-4">
+        <!-- Ringkasan Mini Stats -->
+        <div class="grid grid-cols-3 gap-3">
+          <div class="bg-white rounded-2xl p-3.5 shadow-card border border-slate-100">
+            <p class="text-[11px] font-medium text-slate-500">Total Laporan</p>
+            <p id="lpStatTotal" class="font-display text-xl sm:text-2xl font-extrabold text-navy-900 tabular mt-0.5">0</p>
+          </div>
+          <div class="bg-white rounded-2xl p-3.5 shadow-card border border-slate-100">
+            <p class="text-[11px] font-medium text-slate-500">Normal</p>
+            <p id="lpStatNormal" class="font-display text-xl sm:text-2xl font-extrabold text-emerald-600 tabular mt-0.5">0</p>
+          </div>
+          <div class="bg-white rounded-2xl p-3.5 shadow-card border border-slate-100">
+            <p class="text-[11px] font-medium text-slate-500">Siaga / Darurat</p>
+            <p id="lpStatSiaga" class="font-display text-xl sm:text-2xl font-extrabold text-amber-600 tabular mt-0.5">0</p>
+          </div>
+        </div>
+
+        <!-- Toolbar: Tambah + Guest Note + View Toggle -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div class="flex-1 min-w-0">
+            <button id="btnAddLaporanPiket" onclick="showModalLaporanPiket()"
+                    class="hidden w-full sm:w-auto bg-brand-500 hover:bg-brand-600 text-white font-bold px-5 py-2.5 rounded-xl inline-flex items-center justify-center gap-2 shadow-orange transition text-sm">
+              <span>📝</span><span>Buat Laporan Piket Baru</span>
+            </button>
+            <p id="laporanPiketGuestNote" class="hidden text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5">
+              🔒 Login sebagai <b>Relawan</b> atau <b>Admin</b> untuk membuat laporan piket baru.
+            </p>
+          </div>
+          <div class="inline-flex bg-slate-200/80 p-1 rounded-xl self-start sm:self-auto flex-shrink-0">
+            <button id="lpViewTimeline" onclick="setLaporanPiketView('timeline')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-navy-900 shadow-xs transition">Timeline</button>
+            <button id="lpViewTable" onclick="setLaporanPiketView('table')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 transition">Tabel</button>
+          </div>
+        </div>
+
+        <div id="listLaporanPiket" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION: AGENDA KEGIATAN ==================== -->
+    <section id="sec-agenda" class="section space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="font-display text-2xl font-extrabold text-navy-900">Agenda &amp; Rencana Kegiatan</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Kalender rapat, pelatihan, simulasi, dan kegiatan operasional LRB-MDMC</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="loadAgenda()" class="inline-flex items-center gap-1.5 text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-brand-500 hover:text-brand-600 px-3 py-2.5 rounded-xl shadow-xs transition">
+            🔄 Refresh
+          </button>
+          <button id="btnAddAgenda" onclick="showModalAgenda(selectedAgendaDate)"
+                  class="hidden bg-brand-500 hover:bg-brand-600 text-white px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold shadow-orange transition">
+            + Tambah Agenda
+          </button>
+        </div>
+      </div>
+
+      <p id="agendaGuestNote" class="hidden text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+        🔒 Login sebagai <b>Relawan</b> atau <b>Admin</b> untuk menambah rencana kegiatan baru.
+      </p>
+
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        <!-- Calendar Panel -->
+        <div class="xl:col-span-7 bg-white rounded-3xl p-4 sm:p-6 shadow-card border border-slate-100">
+          <div class="flex items-center justify-between mb-5">
+            <h3 id="calMonthLabel" class="font-display font-extrabold text-navy-900 text-lg sm:text-xl">Bulan Tahun</h3>
+            <div class="flex items-center gap-1.5">
+              <button onclick="changeCalendarMonth(-1)" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-navy-900 hover:text-white text-slate-700 font-bold transition" title="Bulan Sebelumnya">‹</button>
+              <button onclick="goTodayCalendar()" class="px-3 h-9 rounded-xl bg-brand-50 hover:bg-brand-500 hover:text-white text-xs font-bold text-brand-700 transition">Hari Ini</button>
+              <button onclick="changeCalendarMonth(1)" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-navy-900 hover:text-white text-slate-700 font-bold transition" title="Bulan Berikutnya">›</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-7 gap-1.5 text-center text-[11px] font-bold text-slate-400 uppercase tracking-wide mb-2">
+            <div class="text-rose-500">Min</div>
+            <div>Sen</div>
+            <div>Sel</div>
+            <div>Rab</div>
+            <div>Kam</div>
+            <div>Jum</div>
+            <div class="text-blue-600">Sab</div>
+          </div>
+
+          <div id="calendarGrid" class="grid grid-cols-7 gap-1.5"></div>
+
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-2 mt-5 pt-4 border-t border-slate-100 text-[11px] font-medium text-slate-500">
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>Rapat</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-brand-500"></span>Latihan/Simulasi</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Bakti Sosial</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>Siaga/Operasional</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>Lainnya</span>
+          </div>
+        </div>
+
+        <!-- Agenda List Panel -->
+        <div class="xl:col-span-5 bg-white rounded-3xl p-4 sm:p-6 shadow-card border border-slate-100">
+          <div class="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
+            <div>
+              <h3 id="agendaListTitle" class="font-display font-bold text-navy-900 text-base">Daftar Kegiatan</h3>
+              <p id="agendaListSubtitle" class="text-[11px] text-slate-400">Pilih tanggal pada kalender untuk filter</p>
+            </div>
+            <button id="btnClearDateFilter" onclick="clearAgendaDateFilter()" class="hidden text-xs font-bold text-brand-600 bg-brand-50 px-2.5 py-1 rounded-lg hover:bg-brand-100 transition">
+              Lihat Semua
+            </button>
+          </div>
+          <div id="listAgenda" class="space-y-3 max-h-[520px] overflow-y-auto custom-scroll pr-1"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MOBILE FLOATING PILL BOTTOM NAV -->
+  <nav class="lg:hidden fixed bottom-3 left-3 right-3 z-50 max-w-md mx-auto">
+    <div class="bg-white/92 backdrop-blur-xl border border-slate-200/90 rounded-[26px] shadow-[0_14px_34px_rgba(11,25,44,0.16),inset_0_1px_0_rgba(255,255,255,1)] px-1.5 py-2 grid grid-cols-6 gap-0.5">
+      <button class="nav-item active flex flex-col items-center py-0.5 text-[10px] font-medium" onclick="switchSection('dashboard')">
+        <span class="nav-icon-wrap"><svg class="icon-3d" viewBox="0 0 32 32" fill="none">
+              <defs>
+                <linearGradient id="mb_fRoof" x1="4" y1="4" x2="28" y2="18" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#334155"/><stop offset="50%" stop-color="#0F2557"/><stop offset="100%" stop-color="#071120"/>
+                </linearGradient>
+                <linearGradient id="mb_fWall" x1="6" y1="13" x2="26" y2="28" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#F8FAFC"/><stop offset="100%" stop-color="#CBD5E1"/>
+                </linearGradient>
+                <linearGradient id="mb_fAcc" x1="12" y1="18" x2="20" y2="28" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#FB923C"/><stop offset="100%" stop-color="#C2410C"/>
+                </linearGradient>
+              </defs>
+              <rect x="6.5" y="13" width="19" height="14.5" rx="3" fill="url(#mb_fWall)"/>
+              <path d="M6.5 23.8h19v.7a3 3 0 01-3 3h-13a3 3 0 01-3-3v-.7z" fill="#94A3B8" fill-opacity="0.35"/>
+              <path d="M3.5 14.2L14.5 4.9a2.3 2.3 0 013 0l11 9.3a1.5 1.5 0 01-1 2.7H4.5a1.5 1.5 0 01-1-2.7z" fill="url(#mb_fRoof)"/>
+              <path d="M6.8 14L15.4 6.7a.9.9 0 011.2 0l3.7 3.1" stroke="#E2E8F0" stroke-opacity="0.45" stroke-width="1.2" stroke-linecap="round"/>
+              <rect x="12.5" y="18.8" width="7" height="8.7" rx="1.8" fill="url(#mb_fAcc)"/>
+              <circle cx="17.6" cy="23.2" r="0.8" fill="#FFF7ED"/>
+            </svg></span>
+        <span class="mt-1 tracking-tight leading-none">Beranda</span>
+      </button>
+      <button class="nav-item flex flex-col items-center py-0.5 text-[10px] font-medium" onclick="switchSection('relawan')">
+        <span class="nav-icon-wrap"><svg class="icon-3d" viewBox="0 0 32 32" fill="none">
+              <defs>
+                <radialGradient id="mb_fuH1" cx="35%" cy="30%" r="68%">
+                  <stop offset="0%" stop-color="#64748B"/><stop offset="55%" stop-color="#1E3A8A"/><stop offset="100%" stop-color="#0B192C"/>
+                </radialGradient>
+                <linearGradient id="mb_fuB1" x1="4" y1="17" x2="21" y2="28" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#1E3A8A"/><stop offset="100%" stop-color="#071120"/>
+                </linearGradient>
+                <radialGradient id="mb_fuH2" cx="35%" cy="30%" r="68%">
+                  <stop offset="0%" stop-color="#FDBA74"/><stop offset="55%" stop-color="#F97316"/><stop offset="100%" stop-color="#9A3412"/>
+                </radialGradient>
+                <linearGradient id="mb_fuB2" x1="16" y1="18" x2="29" y2="28" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#EA580C"/><stop offset="100%" stop-color="#9A3412"/>
+                </linearGradient>
+              </defs>
+              <circle cx="22" cy="12" r="3.9" fill="url(#mb_fuH2)"/>
+              <path d="M16.5 25c0-3.3 2.5-5.8 5.5-5.8s5.5 2.5 5.5 5.8a2 2 0 01-2 2h-7a2 2 0 01-2-2z" fill="url(#mb_fuB2)"/>
+              <circle cx="12.5" cy="10.2" r="5.1" fill="url(#mb_fuH1)"/>
+              <path d="M4.2 25.5c0-4.3 3.7-7.6 8.3-7.6s8.3 3.3 8.3 7.6a2.3 2.3 0 01-2.3 2.3h-12a2.3 2.3 0 01-2.3-2.3z" fill="url(#mb_fuB1)"/>
+              <path d="M8 20.6c1.2-.9 2.8-1.4 4.5-1.4" stroke="#CBD5E1" stroke-opacity="0.55" stroke-width="1.2" stroke-linecap="round"/>
+            </svg></span>
+        <span class="mt-1 tracking-tight leading-none">Relawan</span>
+      </button>
+      <button class="nav-item flex flex-col items-center py-0.5 text-[10px] font-medium" onclick="switchSection('logistik')">
+        <span class="nav-icon-wrap"><svg class="icon-3d" viewBox="0 0 32 32" fill="none">
+              <defs>
+                <linearGradient id="mb_fbTop" x1="5" y1="4" x2="27" y2="15" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#E2E8F0"/><stop offset="100%" stop-color="#94A3B8"/>
+                </linearGradient>
+                <linearGradient id="mb_fbL" x1="4" y1="10" x2="16" y2="29" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#1E3A8A"/><stop offset="100%" stop-color="#0F2557"/>
+                </linearGradient>
+                <linearGradient id="mb_fbR" x1="16" y1="10" x2="28" y2="29" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#0F2557"/><stop offset="100%" stop-color="#071120"/>
+                </linearGradient>
+                <linearGradient id="mb_fbTape" x1="8" y1="6" x2="22" y2="18" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#FDBA74"/><stop offset="100%" stop-color="#EA580C"/>
+                </linearGradient>
+              </defs>
+              <path d="M16 3.6l11.1 6.1L16 15.9 4.9 9.7 16 3.6z" fill="url(#mb_fbTop)"/>
+              <path d="M4.9 9.7L16 15.9v12.2L4.9 22V9.7z" fill="url(#mb_fbL)"/>
+              <path d="M27.1 9.7L16 15.9v12.2L27.1 22V9.7z" fill="url(#mb_fbR)"/>
+              <path d="M10.4 6.7l11.1 6.1-2.5 1.4L7.9 8.1l2.5-1.4z" fill="url(#mb_fbTape)"/>
+              <path d="M19 14.2l2.5-1.4v5.1l-2.5 1.4v-5.1z" fill="#EA580C"/>
+              <path d="M16 15.9v12" stroke="#FFFFFF" stroke-opacity="0.2" stroke-width="0.9"/>
+            </svg></span>
+        <span class="mt-1 tracking-tight leading-none">Logistik</span>
+      </button>
+      <button class="nav-item flex flex-col items-center py-0.5 text-[10px] font-medium" onclick="switchSection('laporan')">
+        <span class="nav-icon-wrap"><svg class="icon-3d" viewBox="0 0 32 32" fill="none">
+              <defs>
+                <linearGradient id="mb_ftFace" x1="8" y1="4" x2="25" y2="28" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#FB923C"/><stop offset="50%" stop-color="#EA580C"/><stop offset="100%" stop-color="#9A3412"/>
+                </linearGradient>
+                <linearGradient id="mb_ftRim" x1="3" y1="26" x2="29" y2="28" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#0F2557"/><stop offset="100%" stop-color="#071120"/>
+                </linearGradient>
+              </defs>
+              <path d="M13.3 5.2L3.8 22.8a3 3 0 002.6 4.5h19.2a3 3 0 002.6-4.5L18.7 5.2a3 3 0 00-5.4 0z" fill="url(#mb_ftRim)" transform="translate(0 1.3)"/>
+              <path d="M13.3 4.8L3.8 22.4a3 3 0 002.6 4.5h19.2a3 3 0 002.6-4.5L18.7 4.8a3 3 0 00-5.4 0z" fill="url(#mb_ftFace)"/>
+              <path d="M14.4 6.6L7.3 19.8" stroke="#FFF7ED" stroke-opacity="0.55" stroke-width="1.3" stroke-linecap="round"/>
+              <rect x="14.3" y="10.8" width="3.4" height="8.5" rx="1.7" fill="#FFFFFF"/>
+              <circle cx="16" cy="22.7" r="1.9" fill="#FFFFFF"/>
+            </svg></span>
+        <span class="mt-1 tracking-tight leading-none">Laporan</span>
+      </button>
+      <button class="nav-item flex flex-col items-center py-0.5 text-[10px] font-medium" onclick="switchSection('posko')">
+        <span class="nav-icon-wrap"><svg class="icon-3d" viewBox="0 0 32 32" fill="none">
+              <defs>
+                <linearGradient id="mb_fsL" x1="5" y1="3" x2="16" y2="29" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#334155"/><stop offset="45%" stop-color="#1E3A8A"/><stop offset="100%" stop-color="#0B192C"/>
+                </linearGradient>
+                <linearGradient id="mb_fsR" x1="16" y1="3" x2="27" y2="29" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#0F2557"/><stop offset="100%" stop-color="#071120"/>
+                </linearGradient>
+                <linearGradient id="mb_fsChk" x1="11" y1="12" x2="22" y2="20" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#FDBA74"/><stop offset="100%" stop-color="#F97316"/>
+                </linearGradient>
+              </defs>
+              <path d="M16 2.8L5.2 7v8.2c0 6.8 4.4 11.4 10.8 14V2.8z" fill="url(#mb_fsL)"/>
+              <path d="M16 2.8L26.8 7v8.2c0 6.8-4.4 11.4-10.8 14V2.8z" fill="url(#mb_fsR)"/>
+              <path d="M8.3 9.1L15 6.4" stroke="#E2E8F0" stroke-opacity="0.45" stroke-width="1.3" stroke-linecap="round"/>
+              <path d="M11.2 16.2l3.3 3.3 6.6-6.8" stroke="url(#mb_fsChk)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg></span>
+        <span class="mt-1 tracking-tight leading-none">Posko</span>
+      </button>
+      <button class="nav-item flex flex-col items-center py-0.5 text-[10px] font-medium" onclick="switchSection('agenda')">
+        <span class="nav-icon-wrap"><svg class="icon-3d" viewBox="0 0 32 32" fill="none">
+              <defs>
+                <linearGradient id="mb_fcHead" x1="4" y1="5" x2="28" y2="14" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#1E3A8A"/><stop offset="100%" stop-color="#0B192C"/>
+                </linearGradient>
+                <linearGradient id="mb_fcBody" x1="4" y1="12" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#E2E8F0"/>
+                </linearGradient>
+                <linearGradient id="mb_fcRing" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#FDBA74"/><stop offset="100%" stop-color="#EA580C"/>
+                </linearGradient>
+              </defs>
+              <rect x="4" y="6.8" width="24" height="21.5" rx="4.5" fill="#0B192C" fill-opacity="0.18" transform="translate(0 1)"/>
+              <rect x="4" y="6.8" width="24" height="21.2" rx="4.5" fill="url(#mb_fcBody)"/>
+              <path d="M4 11.3a4.5 4.5 0 014.5-4.5h15a4.5 4.5 0 014.5 4.5v2.2H4v-2.2z" fill="url(#mb_fcHead)"/>
+              <rect x="9.5" y="3.3" width="3" height="6.1" rx="1.5" fill="url(#mb_fcRing)"/>
+              <rect x="19.5" y="3.3" width="3" height="6.1" rx="1.5" fill="url(#mb_fcRing)"/>
+              <rect x="8.8" y="16.5" width="3.4" height="3.4" rx="1" fill="#0F2557" fill-opacity="0.78"/>
+              <rect x="14.3" y="16.5" width="3.4" height="3.4" rx="1" fill="#94A3B8"/>
+              <rect x="19.8" y="16.5" width="3.4" height="3.4" rx="1" fill="#CBD5E1"/>
+              <rect x="8.8" y="21.8" width="3.4" height="3.4" rx="1" fill="#CBD5E1"/>
+              <rect x="14.3" y="21.8" width="3.4" height="3.4" rx="1" fill="#F97316"/>
+              <rect x="19.8" y="21.8" width="3.4" height="3.4" rx="1" fill="#94A3B8"/>
+            </svg></span>
+        <span class="mt-1 tracking-tight leading-none">Agenda</span>
+      </button>
+    </div>
+  </nav>
+</div>
+
+<!-- ============ MODAL DIALOG ============ -->
+<div id="modal" class="hidden fixed inset-0 bg-navy-950/60 backdrop-blur-xs z-[60] flex items-end md:items-center justify-center p-0 md:p-4" onclick="if(event.target===this) closeModal()">
+  <div class="bg-white rounded-t-3xl md:rounded-3xl w-full max-w-md max-h-[90vh] overflow-y-auto custom-scroll shadow-2xl border border-slate-100">
+    <div class="sticky top-0 bg-navy-900 text-white px-5 py-4 flex justify-between items-center z-10 rounded-t-3xl">
+      <h3 id="modalTitle" class="font-display font-bold text-base">Form</h3>
+      <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/15 hover:bg-brand-500 text-white flex items-center justify-center text-lg leading-none transition">&times;</button>
+    </div>
+    <div id="modalBody" class="p-5"></div>
+  </div>
+</div>
+
+<script>
+/* ================== KONFIGURASI API (100% KOMPATIBEL KODE.GS) ================== */
+const API_URL = 'https://script.google.com/macros/s/AKfycbweZ6MVTYhmDmBoqxPY8erNo0kW_dwRuvh-ksALhQbNIicCORwX89TY_dGlpPfSEeoG/exec';
+
+let currentUser = null;
+let dataCache = { relawan: [], logistik: [], laporan: [], posko: [], agenda: [] };
+let sortRelawanMode = 'az';
+let sortLogistikMode = 'az';
+let relawanViewMode = 'grid';
+let logistikViewMode = 'grid';
+let cuacaIntervalId = null;
+let beritaIntervalId = null;
+let clockIntervalId = null;
+let sitrepMeta = { cuaca: 'N/A', suhu: '-', relawan: '-', kejadian: '-', alat: '-' };
+
+// State Kalender Agenda
+let calYear = new Date().getFullYear();
+let calMonth = new Date().getMonth();
+let selectedAgendaDate = '';
+
+const SECTION_META = {
+  dashboard: { crumb: 'Pusat Kendali', title: 'Dashboard Ringkasan' },
+  relawan:   { crumb: 'Operasional',   title: 'Direktori Relawan' },
+  logistik:  { crumb: 'Operasional',   title: 'Inventaris Logistik & SAR' },
+  laporan:   { crumb: 'Respons Cepat', title: 'Laporan Kejadian' },
+  posko:     { crumb: 'Respons Cepat', title: 'Posko Siaga & Piket' },
+  agenda:    { crumb: 'Perencanaan',   title: 'Agenda & Kalender' }
+};
+
+/* ================== UTILITAS & KEAMANAN ================== */
+const SwalToast = Swal.mixin({
+  toast: true,
+  position: 'top-end',
+  showConfirmButton: false,
+  timer: 2600,
+  timerProgressBar: true
+});
+
+function toast(msg, type = 'info') {
+  const iconMap = { success: 'success', error: 'error', info: 'info', warning: 'warning' };
+  SwalToast.fire({ icon: iconMap[type] || 'info', title: msg });
+}
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function showLoading(text = 'Memproses data...') {
+  document.getElementById('loadingText').textContent = text;
+  document.getElementById('loadingOverlay').classList.remove('hidden');
+}
+
+function hideLoading() {
+  document.getElementById('loadingOverlay').classList.add('hidden');
+}
+
+function skeletonCards(count = 3) {
+  return Array(count).fill('<div class="h-24 skeleton"></div>').join('');
+}
+
+function togglePinVisibility() {
+  const input = document.getElementById('loginPIN');
+  if (!input) return;
+  input.type = input.type === 'password' ? 'text' : 'password';
+}
+
+function toggleSidebar() {
+  document.body.classList.toggle('sidebar-collapsed');
+  localStorage.setItem('lrb_sb_collapsed', document.body.classList.contains('sidebar-collapsed') ? '1' : '0');
+  setTimeout(() => { if (mapBencana) mapBencana.invalidateSize(); }, 280);
+}
+
+function startLiveClock() {
+  const el = document.getElementById('liveClock');
+  if (!el) return;
+  const tick = () => {
+    const now = new Date();
+    el.textContent = now.toLocaleTimeString('id-ID', {
+      hour12: false,
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      timeZone: 'Asia/Jakarta'
+    }) + ' WIB';
+  };
+  tick();
+  if (clockIntervalId) clearInterval(clockIntervalId);
+  clockIntervalId = setInterval(tick, 1000);
+}
+
+async function apiGet(action) {
+  const r = await fetch(`${API_URL}?action=${action}`);
+  return r.json();
+}
+
+/**
+ * Mengirim POST ke Apps Script doPost().
+ * Parameter opsional topLevel digunakan untuk endpoint seperti 'uploadFoto'
+ * yang membaca data.filename dan data.base64 di level root JSON.
+ */
+async function apiPost(action, payload = {}, id = null, topLevel = {}) {
+  const body = Object.assign({ action, payload, id }, topLevel);
+  const r = await fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(body)
+  });
+  return r.json();
+}
+
+/* ================== AUTENTIKASI (Secure POST) ================== */
+async function doLogin() {
+  const nbm = document.getElementById('loginNBM').value.trim();
+  const pin = document.getElementById('loginPIN').value.trim();
+  if (!nbm || !pin) {
+    toast('NBM/NIA dan PIN wajib diisi', 'warning');
+    return;
+  }
+  showLoading('Memverifikasi akun...');
+  try {
+    const res = await apiPost('login', { nbm, pin });
+    hideLoading();
+    if (res.ok) {
+      currentUser = res.user;
+      sessionStorage.setItem('lrb_user', JSON.stringify(currentUser));
+      toast(`Selamat datang, ${currentUser.Nama}`, 'success');
+      showApp();
+    } else {
+      Swal.fire({ icon: 'error', title: 'Gagal Masuk', text: res.msg || 'NBM/NIA atau PIN salah', confirmButtonColor: '#F97316' });
+    }
+  } catch (e) {
+    hideLoading();
+    Swal.fire({ icon: 'error', title: 'Koneksi Gagal', text: 'Tidak dapat terhubung ke server.', confirmButtonColor: '#F97316' });
+  }
+}
+
+function enterGuest() {
+  currentUser = { Nama: 'Tamu', Role: 'Tamu' };
+  sessionStorage.setItem('lrb_user', JSON.stringify(currentUser));
+  showApp();
+}
+
+function confirmLogout() {
+  Swal.fire({
+    title: 'Keluar dari Aplikasi?',
+    text: 'Sesi Anda akan diakhiri.',
+    icon: 'question',
+    showCancelButton: true,
+    confirmButtonColor: '#E11D48',
+    cancelButtonColor: '#64748B',
+    confirmButtonText: 'Ya, Keluar',
+    cancelButtonText: 'Batal'
+  }).then(result => {
+    if (result.isConfirmed) logout();
+  });
+}
+
+function logout() {
+  sessionStorage.removeItem('lrb_user');
+  location.reload();
+}
+
+function showApp() {
+  document.body.classList.remove('login-active');
+  if (localStorage.getItem('lrb_sb_collapsed') === '1') {
+    document.body.classList.add('sidebar-collapsed');
+  }
+  document.getElementById('loginScreen').classList.add('hidden');
+  document.getElementById('mainApp').classList.remove('hidden');
+
+  const nama = currentUser.Nama || 'User';
+  const role = currentUser.Role || 'Relawan';
+  document.getElementById('userBadge').textContent = `${nama} (${role})`;
+  document.getElementById('sidebarUserName').textContent = nama;
+  document.getElementById('sidebarUserRole').textContent = role;
+  document.getElementById('sidebarAvatar').textContent = nama[0].toUpperCase();
+  const isTamu = String(role).toLowerCase() === 'tamu';
+  const heroGreeting = document.getElementById('heroGreeting');
+  if (heroGreeting) heroGreeting.textContent = isTamu ? 'Selamat berkunjung' : 'Selamat bertugas';
+  document.getElementById('heroUserName').textContent = nama;
+
+  applyRole();
+  startLiveClock();
+  loadDashboard();
+  loadCuaca();
+  loadBerita();
+  setTimeout(initPetaBencana, 280);
+
+  if (cuacaIntervalId) clearInterval(cuacaIntervalId);
+  cuacaIntervalId = setInterval(loadCuaca, 30 * 60 * 1000);
+
+  if (beritaIntervalId) clearInterval(beritaIntervalId);
+  beritaIntervalId = setInterval(loadBerita, 60 * 60 * 1000);
+}
+
+function canInputRelawanOrAdmin() {
+  const role = String(currentUser?.Role || '').toLowerCase();
+  return role === 'admin' || role === 'relawan';
+}
+
+function applyRole() {
+  const role = String(currentUser?.Role || '').toLowerCase();
+  const isAdmin = role === 'admin';
+  const canInput = isAdmin || role === 'relawan';
+
+  document.getElementById('btnAddRelawan').classList.toggle('hidden', !isAdmin);
+  document.getElementById('btnAddLogistik').classList.toggle('hidden', !isAdmin);
+  document.getElementById('btnAddPosko').classList.toggle('hidden', !isAdmin);
+
+  document.getElementById('btnAddLaporanPiket').classList.toggle('hidden', !canInput);
+  document.getElementById('laporanPiketGuestNote').classList.toggle('hidden', canInput);
+
+  document.getElementById('btnAddAgenda').classList.toggle('hidden', !canInput);
+  document.getElementById('agendaGuestNote').classList.toggle('hidden', canInput);
+}
+
+/* ================== NAVIGASI ================== */
+function switchSection(name) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  const target = document.getElementById('sec-' + name);
+  if (target) target.classList.add('active');
+
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.querySelectorAll('.sidebar-item').forEach(n => n.classList.remove('active'));
+
+  const menuMap = { dashboard: 0, relawan: 1, logistik: 2, laporan: 3, posko: 4, agenda: 5 };
+  const idx = menuMap[name];
+  const bottomItems = document.querySelectorAll('.nav-item');
+  const sideItems = document.querySelectorAll('.sidebar-item');
+  if (bottomItems[idx]) bottomItems[idx].classList.add('active');
+  if (sideItems[idx]) sideItems[idx].classList.add('active');
+
+  const meta = SECTION_META[name] || SECTION_META.dashboard;
+  document.getElementById('topbarCrumb').textContent = meta.crumb;
+  document.getElementById('topbarTitle').textContent = meta.title;
+
+  if (name === 'dashboard' && mapBencana) setTimeout(() => mapBencana.invalidateSize(), 200);
+  if (name === 'relawan') loadRelawan();
+  if (name === 'logistik') loadLogistik();
+  if (name === 'laporan') loadLaporan();
+  if (name === 'posko') loadPosko();
+  if (name === 'agenda') loadAgenda();
+
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* ================== DASHBOARD ================== */
+async function loadDashboard() {
+  try {
+    const [res, agRes] = await Promise.all([
+      apiGet('dashboard'),
+      apiGet('agenda').catch(() => ({ ok: false, data: [] }))
+    ]);
+
+    if (res.ok) {
+      document.getElementById('statRelawan').textContent = res.stats.relawanSiaga;
+      document.getElementById('statKejadian').textContent = res.stats.laporanBulanIni;
+      document.getElementById('statAlat').textContent = `${res.stats.alatBaik}/${res.stats.totalAlat}`;
+      sitrepMeta.relawan = res.stats.relawanSiaga;
+      sitrepMeta.kejadian = res.stats.laporanBulanIni;
+      sitrepMeta.alat = `${res.stats.alatBaik}/${res.stats.totalAlat}`;
+
+      const g = document.getElementById('grafikKec');
+      const entries = Object.entries(res.perKecamatan || {}).sort((a, b) => b[1] - a[1]);
+      const total = entries.reduce((sum, [, v]) => sum + v, 0) || 1;
+      const max = Math.max(1, ...entries.map(([, v]) => v));
+
+      g.innerHTML = entries.length ? entries.map(([k, v]) => {
+        const pct = Math.round((v / total) * 100);
+        return `
+          <div>
+            <div class="flex justify-between items-center text-xs mb-1.5">
+              <span class="font-semibold text-navy-900">${escapeHtml(k)}</span>
+              <span class="font-mono font-semibold text-slate-500 tabular">
+                <b class="text-navy-900">${v}</b> · ${pct}%
+              </span>
+            </div>
+            <div class="bg-slate-100 rounded-full h-3 overflow-hidden">
+              <div class="bg-gradient-to-r from-navy-800 via-brand-500 to-brand-400 h-full rounded-full transition-all duration-500" style="width:${(v / max) * 100}%"></div>
+            </div>
+          </div>`;
+      }).join('') : '<p class="text-slate-400 text-center py-8 text-xs">Belum ada data kejadian tercatat</p>';
+    }
+
+    if (agRes && agRes.ok) {
+      dataCache.agenda = agRes.data || [];
+      renderDashboardAgendaPreview();
+    }
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+function renderDashboardAgendaPreview() {
+  const box = document.getElementById('dashAgendaPreview');
+  if (!box) return;
+  const todayStr = formatYMD(new Date());
+  const upcoming = (dataCache.agenda || [])
+    .filter(a => String(a.Tanggal || '').slice(0, 10) >= todayStr && a.Status !== 'Dibatalkan')
+    .sort((a, b) => `${a.Tanggal || ''} ${a.Jam || ''}`.localeCompare(`${b.Tanggal || ''} ${b.Jam || ''}`))
+    .slice(0, 3);
+
+  if (!upcoming.length) {
+    box.innerHTML = `
+      <div class="flex flex-col items-center justify-center py-8 text-center rounded-2xl bg-slate-50 border border-dashed border-slate-200">
+        <p class="text-xs font-medium text-slate-400">Tidak ada agenda mendatang</p>
+      </div>`;
+    return;
+  }
+
+  box.innerHTML = upcoming.map(a => {
+    const dObj = new Date(a.Tanggal + 'T00:00:00');
+    const day = isNaN(dObj) ? '-' : dObj.toLocaleDateString('id-ID', { day: '2-digit' });
+    const mon = isNaN(dObj) ? '' : dObj.toLocaleDateString('id-ID', { month: 'short' });
+    const st = KATEGORI_AGENDA_STYLE[a.Kategori] || KATEGORI_AGENDA_STYLE['Lainnya'];
+    return `
+      <div onclick="switchSection('agenda')" class="cursor-pointer flex items-center gap-3 p-2.5 rounded-2xl bg-slate-50 hover:bg-brand-50/50 border border-slate-100 hover:border-brand-200 transition">
+        <div class="w-11 h-11 rounded-xl bg-navy-900 text-white flex flex-col items-center justify-center flex-shrink-0">
+          <span class="font-display font-extrabold text-sm leading-none">${day}</span>
+          <span class="text-[9px] uppercase tracking-wide text-orange-300 font-semibold mt-0.5">${mon}</span>
+        </div>
+        <div class="min-w-0 flex-1">
+          <p class="text-xs font-bold text-navy-900 truncate">${escapeHtml(a.Judul || '-')}</p>
+          <p class="text-[11px] text-slate-500 truncate mt-0.5">${escapeHtml(a.Jam || '-')} · ${escapeHtml(a.Lokasi || 'TBA')}</p>
+        </div>
+        <span class="w-2 h-2 rounded-full ${st.dot} flex-shrink-0"></span>
+      </div>`;
+  }).join('');
+}
+
+function copySitrepWA() {
+  const nowStr = new Date().toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+  const text = [
+    `*SITREP LRB-MDMC KOTA PEKALONGAN*`,
+    `🕒 ${nowStr}`,
+    `🌤️ Cuaca: ${sitrepMeta.cuaca} (${sitrepMeta.suhu})`,
+    `👥 Relawan Siaga: ${sitrepMeta.relawan}`,
+    `🚨 Kejadian Bulan Ini: ${sitrepMeta.kejadian}`,
+    `📦 Alat Siap Pakai: ${sitrepMeta.alat}`,
+    `🛡️ Status Posko: SIAGA`
+  ].join('\n');
+
+  navigator.clipboard?.writeText(text).then(() => {
+    toast('SITREP berhasil disalin ke clipboard', 'success');
+  }).catch(() => {
+    Swal.fire({ title: 'SITREP Siap Salin', input: 'textarea', inputValue: text, confirmButtonColor: '#F97316' });
+  });
+}
+
+/* ================== CUACA REAL-TIME (Open-Meteo) ================== */
+const KOORD_PEKALONGAN = { lat: -6.8888, lon: 109.6753 };
+
+function updateAlertCuacaBanner(code, windKmh) {
+  const banner = document.getElementById('alertCuacaBanner');
+  const iconEl = document.getElementById('alertCuacaIcon');
+  const textEl = document.getElementById('alertCuacaText');
+  const chip = document.getElementById('alertStatusChip');
+  if (!banner || !textEl) return;
+
+  const isExtreme = [65, 82, 95, 96, 99].includes(code) || windKmh >= 40;
+  const isCaution = [55, 61, 63, 80, 81].includes(code) || windKmh >= 25;
+
+  if (isExtreme) {
+    banner.className = 'flex items-start sm:items-center gap-2 text-xs sm:text-sm text-rose-100 bg-rose-500/25 border border-rose-400/50 rounded-2xl px-3.5 py-2.5 backdrop-blur-xs';
+    if (chip) chip.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/30 border border-rose-400/60 text-rose-100 text-[11px] font-bold uppercase tracking-wide';
+    if (iconEl) iconEl.textContent = '⛈️';
+    textEl.innerHTML = `<b>SIAGA CUACA EKSTREM:</b> Potensi hujan lebat/petir atau angin kencang (${Math.round(windKmh)} km/j). Pantau titik rawan banjir &amp; rob.`;
+  } else if (isCaution) {
+    banner.className = 'flex items-start sm:items-center gap-2 text-xs sm:text-sm text-amber-100 bg-amber-500/20 border border-amber-400/40 rounded-2xl px-3.5 py-2.5 backdrop-blur-xs';
+    if (chip) chip.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/25 border border-amber-400/50 text-amber-100 text-[11px] font-bold uppercase tracking-wide';
+    if (iconEl) iconEl.textContent = '⚠️';
+    textEl.innerHTML = `<b>WASPADA CUACA:</b> Terdeteksi hujan/angin sedang (${Math.round(windKmh)} km/j). Siapkan perlengkapan SAR &amp; komunikasi.`;
+  } else {
+    banner.className = 'flex items-start sm:items-center gap-2 text-xs sm:text-sm text-slate-100 bg-white/10 border border-white/15 rounded-2xl px-3.5 py-2.5 backdrop-blur-xs';
+    if (chip) chip.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[11px] font-bold uppercase tracking-wide';
+    if (iconEl) iconEl.textContent = '🛡️';
+    textEl.innerHTML = `<b>KONDISI AMAN:</b> Cuaca Kota Pekalongan relatif kondusif untuk patroli &amp; kegiatan rutin.`;
+  }
+}
+
+async function loadCuaca() {
+  const c = document.getElementById('cuacaContent');
+  c.innerHTML = '<div class="h-36 skeleton"></div>';
+
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${KOORD_PEKALONGAN.lat}&longitude=${KOORD_PEKALONGAN.lon}&daily=weather_code,temperature_2m_max,temperature_2m_min&current=weather_code,temperature_2m,wind_speed_10m&timezone=Asia%2FJakarta&forecast_days=3`;
+
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const json = await res.json();
+    const d = json.daily;
+    const labelHari = ['Hari Ini', 'Besok', 'Lusa'];
+    const cuacaList = [];
+
+    for (let i = 0; i < d.time.length && i < 3; i++) {
+      const info = getWeatherInfo(d.weather_code[i]);
+      cuacaList.push({
+        hari: labelHari[i] || d.time[i],
+        cuaca: info.label,
+        suhu: `${Math.round(d.temperature_2m_min[i])}-${Math.round(d.temperature_2m_max[i])}°C`,
+        icon: info.icon
+      });
+    }
+
+    const cur = json.current;
+    const curInfo = getWeatherInfo(cur.weather_code);
+    sitrepMeta.cuaca = curInfo.label;
+    sitrepMeta.suhu = `${Math.round(cur.temperature_2m)}°C`;
+    updateAlertCuacaBanner(cur.weather_code, cur.wind_speed_10m);
+
+    c.innerHTML = `
+      <div class="rounded-2xl bg-navy-900 text-white p-4 mb-3 flex items-center justify-between gap-3">
+        <div>
+          <p class="text-[11px] text-orange-300 font-semibold uppercase tracking-wider">Saat Ini</p>
+          <p class="font-display text-3xl font-extrabold tabular leading-tight">${Math.round(cur.temperature_2m)}°C</p>
+          <p class="text-xs text-slate-300 mt-0.5">${curInfo.label} · 💨 ${Math.round(cur.wind_speed_10m)} km/j</p>
+        </div>
+        <div class="text-4xl leading-none">${curInfo.icon}</div>
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        ${cuacaList.map(w => `
+          <div class="bg-slate-50 border border-slate-100 rounded-2xl p-2.5 text-center">
+            <div class="text-xl mb-0.5">${w.icon}</div>
+            <p class="text-[11px] font-bold text-navy-900">${w.hari}</p>
+            <p class="text-[10px] text-slate-500 line-clamp-1">${w.cuaca}</p>
+            <p class="text-[11px] font-bold text-brand-600 font-mono mt-0.5">${w.suhu}</p>
+          </div>`).join('')}
+      </div>`;
+  } catch (e) {
+    c.innerHTML = `
+      <div class="text-center py-6 bg-slate-50 rounded-2xl">
+        <p class="text-rose-600 text-xs font-semibold mb-2">⚠️ Gagal memuat prakiraan cuaca</p>
+        <button onclick="loadCuaca()" class="text-xs bg-brand-500 text-white px-3.5 py-1.5 rounded-xl font-bold">🔄 Coba Lagi</button>
+      </div>`;
+  }
+}
+
+function getWeatherInfo(code) {
+  const map = {
+    0:{icon:'☀️',label:'Cerah'}, 1:{icon:'🌤️',label:'Cerah Berawan'}, 2:{icon:'⛅',label:'Berawan Sebagian'},
+    3:{icon:'☁️',label:'Berawan'}, 45:{icon:'🌫️',label:'Kabut'}, 48:{icon:'🌫️',label:'Kabut'},
+    51:{icon:'🌦️',label:'Gerimis Ringan'}, 53:{icon:'🌦️',label:'Gerimis'}, 55:{icon:'🌧️',label:'Gerimis Lebat'},
+    61:{icon:'🌦️',label:'Hujan Ringan'}, 63:{icon:'🌧️',label:'Hujan Sedang'}, 65:{icon:'🌧️',label:'Hujan Lebat'},
+    80:{icon:'🌦️',label:'Hujan Rintik'}, 81:{icon:'🌧️',label:'Hujan Rintik'}, 82:{icon:'⛈️',label:'Hujan Petir'},
+    95:{icon:'⛈️',label:'Hujan Petir'}, 96:{icon:'⛈️',label:'Petir + Es'}, 99:{icon:'⛈️',label:'Petir + Es'}
+  };
+  return map[code] || { icon: '🌡️', label: 'N/A' };
+}
+
+/* ================== BERITA MULTI-SUMBER ================== */
+const SUMBER_BERITA = [
+  { nama: 'BMKG', rss: 'https://www.bmkg.go.id/alerts/nowcast/id', warna: 'bg-blue-100 text-blue-700', ikon: '🌊' },
+  { nama: 'MDMC', rss: 'https://mdmc.or.id/feed/', warna: 'bg-orange-100 text-orange-700', ikon: '🤝' },
+  { nama: 'Lokal', rss: 'https://rss.app/feeds/tES0qgi6LflDYiYl.xml', warna: 'bg-emerald-100 text-emerald-700', ikon: '🕌' }
+];
+
+async function loadBerita() {
+  const c = document.getElementById('beritaContent');
+  const lu = document.getElementById('beritaLastUpdate');
+  c.innerHTML = skeletonCards(2);
+
+  const hasil = await Promise.allSettled(
+    SUMBER_BERITA.map(async (sumber) => {
+      try {
+        const url = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(sumber.rss)}&count=5`;
+        const r = await fetch(url);
+        const data = await r.json();
+        if (data.status === 'ok' && data.items) {
+          return data.items.map(item => ({ ...item, sumber: sumber.nama, warna: sumber.warna, ikon: sumber.ikon }));
+        }
+        return [];
+      } catch {
+        return [];
+      }
+    })
+  );
+
+  let semuaBerita = [];
+  hasil.forEach(h => { if (h.status === 'fulfilled' && Array.isArray(h.value)) semuaBerita = semuaBerita.concat(h.value); });
+  semuaBerita.sort((a, b) => new Date(b.pubDate) - new Date(a.pubDate));
+
+  if (semuaBerita.length === 0) {
+    semuaBerita = [
+      { title: 'Waspada Rob di Pesisir Pekalongan Utara', description: 'BMKG mengimbau warga pesisir mewaspadai pasang air laut tinggi...', link: 'https://www.bmkg.go.id', pubDate: new Date().toISOString(), sumber: 'BMKG', warna: 'bg-blue-100 text-blue-700', ikon: '🌊' },
+      { title: 'MDMC Siaga Bencana Musim Hujan 2026', description: 'Relawan MDMC se-Jawa Tengah tingkatkan kesiapsiagaan menghadapi musim hujan...', link: 'https://mdmc.or.id', pubDate: new Date(Date.now() - 86400000).toISOString(), sumber: 'MDMC', warna: 'bg-orange-100 text-orange-700', ikon: '🤝' },
+      { title: 'PWM Jateng Galang Dana untuk Korban Bencana', description: 'Pimpinan Wilayah Muhammadiyah Jawa Tengah membuka posko donasi...', link: 'https://pwmjateng.com', pubDate: new Date(Date.now() - 172800000).toISOString(), sumber: 'PWM Jateng', warna: 'bg-emerald-100 text-emerald-700', ikon: '🕌' }
+    ];
+  }
+
+  window._dataBerita = semuaBerita;
+  if (lu) {
+    lu.textContent = `Diperbarui: ${new Date().toLocaleTimeString('id-ID')} · Otomatis setiap 1 jam`;
+  }
+
+  c.innerHTML = `
+    <div class="flex gap-1.5 mb-3.5 flex-wrap">
+      <button onclick="filterBerita('semua', this)" class="filter-berita text-xs px-3 py-1.5 rounded-xl bg-navy-900 text-white font-bold transition">Semua</button>
+      ${SUMBER_BERITA.map(s => `
+        <button onclick="filterBerita('${s.nama}', this)" class="filter-berita text-xs px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 hover:bg-brand-50 font-semibold transition">
+          ${s.ikon} ${s.nama}
+        </button>`).join('')}
+    </div>
+    <div id="listBerita" class="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[340px] overflow-y-auto custom-scroll pr-1">
+      ${renderBerita(semuaBerita)}
+    </div>`;
+}
+
+function renderBerita(list) {
+  if (!list.length) return '<p class="text-center text-slate-400 py-6 text-xs col-span-full">Tidak ada berita untuk filter ini</p>';
+  return list.slice(0, 15).map(it => `
+    <a href="${escapeHtml(it.link)}" target="_blank" rel="noopener"
+       class="block p-3.5 bg-slate-50 hover:bg-brand-50/40 rounded-2xl border border-slate-100 hover:border-brand-300 transition group">
+      <div class="flex items-center justify-between gap-2 mb-1.5">
+        <span class="badge ${it.warna} text-[10px] px-2 py-0.5">${it.ikon} ${escapeHtml(it.sumber)}</span>
+        <span class="text-[10px] text-slate-400 font-medium">${formatWaktuBerita(it.pubDate)}</span>
+      </div>
+      <p class="font-bold text-navy-900 group-hover:text-brand-600 text-sm leading-snug line-clamp-2 transition">${escapeHtml(it.title)}</p>
+      <p class="text-xs text-slate-500 mt-1 line-clamp-2">${escapeHtml((it.description || '').replace(/<[^>]*>/g, '').slice(0, 120))}...</p>
+    </a>`).join('');
+}
+
+function filterBerita(sumber, btn) {
+  document.querySelectorAll('.filter-berita').forEach(b => {
+    b.classList.remove('bg-navy-900', 'text-white');
+    b.classList.add('bg-slate-100', 'text-slate-700', 'hover:bg-brand-50');
+  });
+  if (btn) {
+    btn.classList.remove('bg-slate-100', 'text-slate-700', 'hover:bg-brand-50');
+    btn.classList.add('bg-navy-900', 'text-white');
+  }
+  const data = sumber === 'semua' ? window._dataBerita : window._dataBerita.filter(b => b.sumber === sumber);
+  document.getElementById('listBerita').innerHTML = renderBerita(data);
+}
+
+function formatWaktuBerita(dateStr) {
+  const diff = Math.floor((Date.now() - new Date(dateStr)) / 1000);
+  if (diff < 3600) return `${Math.max(1, Math.floor(diff / 60))} mnt lalu`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)} jam lalu`;
+  if (diff < 604800) return `${Math.floor(diff / 86400)} hari lalu`;
+  return new Date(dateStr).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+}
+
+/* ================== RELAWAN ================== */
+async function loadRelawan() {
+  const list = document.getElementById('listRelawan');
+  list.className = 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5';
+  list.innerHTML = skeletonCards(6);
+  try {
+    const res = await apiGet('relawan');
+    dataCache.relawan = res.ok ? res.data : [];
+    renderRelawan();
+  } catch (e) {
+    list.innerHTML = '<p class="text-rose-500 text-center py-6 col-span-full text-sm">Gagal memuat data relawan</p>';
+  }
+}
+
+function setRelawanView(mode) {
+  relawanViewMode = mode;
+  document.getElementById('relViewGrid').className = mode === 'grid'
+    ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-navy-900 shadow-xs transition'
+    : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 transition';
+  document.getElementById('relViewTable').className = mode === 'table'
+    ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-navy-900 shadow-xs transition'
+    : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 transition';
+  renderRelawan();
+}
+
+function sortRelawanArray(arr) {
+  return [...arr].sort((a, b) => {
+    const res = (a.NamaLengkap || '').toString().localeCompare((b.NamaLengkap || '').toString(), 'id-ID', { sensitivity: 'base' });
+    return sortRelawanMode === 'az' ? res : -res;
+  });
+}
+
+function toggleSortRelawan() {
+  sortRelawanMode = sortRelawanMode === 'az' ? 'za' : 'az';
+  renderRelawan();
+}
+
+function renderRelawan() {
+  const list = document.getElementById('listRelawan');
+  const q = document.getElementById('searchRelawan').value.toLowerCase();
+  const kec = document.getElementById('filterKec').value;
+  const spec = document.getElementById('filterSpec').value;
+
+  const totalAll = dataCache.relawan.length;
+  const aktifAll = dataCache.relawan.filter(r => String(r.StatusAktif).toLowerCase() === 'aktif').length;
+  document.getElementById('relStatTotal').textContent = totalAll;
+  document.getElementById('relStatAktif').textContent = aktifAll;
+  document.getElementById('relStatNon').textContent = Math.max(0, totalAll - aktifAll);
+
+  let data = dataCache.relawan.filter(r =>
+    (!q || (r.NamaLengkap || '').toLowerCase().includes(q)) &&
+    (!kec || r.Kecamatan === kec) &&
+    (!spec || (r.Spesialisasi || '').includes(spec))
+  );
+  data = sortRelawanArray(data);
+
+  document.getElementById('btnSortRelawan').textContent = sortRelawanMode === 'az' ? '🔤 A → Z' : '🔤 Z → A';
+  document.getElementById('countRelawan').textContent = `${data.length} relawan ditemukan`;
+
+  if (!data.length) {
+    list.className = 'block';
+    list.innerHTML = '<div class="bg-white rounded-2xl p-10 text-center text-slate-400 text-sm border border-slate-100">Tidak ada data relawan sesuai filter</div>';
+    return;
+  }
+
+  if (relawanViewMode === 'table') {
+    list.className = 'bg-white rounded-2xl shadow-card border border-slate-100 overflow-x-auto';
+    list.innerHTML = `
+      <table class="w-full text-left text-xs min-w-[640px]">
+        <thead class="bg-navy-900 text-white uppercase tracking-wider text-[10px]">
+          <tr>
+            <th class="px-4 py-3 font-bold">Nama Relawan</th>
+            <th class="px-4 py-3 font-bold">Kecamatan</th>
+            <th class="px-4 py-3 font-bold">Spesialisasi</th>
+            <th class="px-4 py-3 font-bold">Status</th>
+            <th class="px-4 py-3 font-bold text-right">Kontak</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          ${data.map(r => {
+            const aktif = String(r.StatusAktif).toLowerCase() === 'aktif';
+            const hp = String(r.NoHP || '').replace(/\D/g, '');
+            return `
+              <tr class="hover:bg-brand-50/40 transition">
+                <td class="px-4 py-3 font-bold text-navy-900">${escapeHtml(r.NamaLengkap)}</td>
+                <td class="px-4 py-3 text-slate-600">${escapeHtml(r.Kecamatan || '-')}</td>
+                <td class="px-4 py-3"><span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md font-medium">${escapeHtml(r.Spesialisasi || '-')}</span></td>
+                <td class="px-4 py-3"><span class="badge ${aktif ? 'badge-aktif' : 'badge-rusak'}">${escapeHtml(r.StatusAktif || '?')}</span></td>
+                <td class="px-4 py-3 text-right">
+                  ${hp ? `<a href="https://wa.me/${hp}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-lg font-semibold transition">💬 WA</a>` : '<span class="text-slate-400">-</span>'}
+                </td>
+              </tr>`;
+          }).join('')}
+        </tbody>
+      </table>`;
+    return;
+  }
+
+  list.className = 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5';
+  list.innerHTML = data.map(r => {
+    const aktif = String(r.StatusAktif).toLowerCase() === 'aktif';
+    const hp = String(r.NoHP || '').replace(/\D/g, '');
+    return `
+      <div class="bg-white rounded-2xl p-4 shadow-card border border-slate-100 hover:border-brand-300 transition flex items-center gap-3.5">
+        <div class="w-12 h-12 bg-navy-900 text-orange-400 rounded-2xl flex items-center justify-center font-display font-extrabold text-base flex-shrink-0">
+          ${escapeHtml((r.NamaLengkap || '?')[0].toUpperCase())}
+        </div>
+        <div class="flex-1 min-w-0">
+          <p class="font-bold text-navy-900 text-sm truncate">${escapeHtml(r.NamaLengkap)}</p>
+          <p class="text-xs text-slate-500 truncate mt-0.5">📍 ${escapeHtml(r.Kecamatan || '-')}</p>
+          <span class="inline-block mt-1.5 text-[10px] font-semibold bg-brand-50 text-brand-700 px-2 py-0.5 rounded-md">${escapeHtml(r.Spesialisasi || 'Umum')}</span>
+        </div>
+        <div class="flex flex-col items-end gap-2 flex-shrink-0">
+          <span class="badge ${aktif ? 'badge-aktif' : 'badge-rusak'}">${escapeHtml(r.StatusAktif || '?')}</span>
+          ${hp ? `<a href="https://wa.me/${hp}" target="_blank" rel="noopener" class="text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-lg font-semibold transition">💬 WA</a>` : ''}
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function showModalRelawan() {
+  document.getElementById('modalTitle').textContent = 'Tambah Relawan Baru';
+  document.getElementById('modalBody').innerHTML = `
+    <div class="space-y-3.5">
+      <div><label class="text-xs font-semibold text-slate-600">Nama Lengkap <span class="text-rose-500">*</span></label>
+        <input id="rNama" placeholder="Nama Lengkap" class="w-full mt-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:bg-white focus:border-brand-500"></div>
+      <div><label class="text-xs font-semibold text-slate-600">No. HP / WhatsApp</label>
+        <input id="rHP" placeholder="628xxxxxxxxxx" class="w-full mt-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:bg-white focus:border-brand-500"></div>
+      <div><label class="text-xs font-semibold text-slate-600">Kecamatan</label>
+        <select id="rKec" class="w-full mt-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-brand-500">
+          <option>Pekalongan Barat</option><option>Pekalongan Timur</option><option>Pekalongan Utara</option><option>Pekalongan Selatan</option>
+        </select></div>
+      <div><label class="text-xs font-semibold text-slate-600">Spesialisasi</label>
+        <select id="rSpec" class="w-full mt-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-brand-500">
+          <option>Vertical Rescue</option><option>Water Rescue</option><option>Navigasi Darat</option>
+          <option>MFR</option><option>Dapur Umum</option><option>Pusdatin</option><option>Psikososial</option><option>Logistik</option>
+        </select></div>
+      <div><label class="text-xs font-semibold text-slate-600">Status</label>
+        <select id="rStatus" class="w-full mt-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-brand-500">
+          <option>Aktif</option><option>Non-Aktif</option>
+        </select></div>
+      <button onclick="saveRelawan()" class="w-full bg-brand-500 hover:bg-brand-600 text-white font-bold py-3 rounded-xl shadow-orange transition">SIMPAN RELAWAN</button>
+    </div>`;
+  document.getElementById('modal').classList.remove('hidden');
+}
+
+async function saveRelawan() {
+  const payload = {
+    NamaLengkap: document.getElementById('rNama').value.trim(),
+    NoHP: document.getElementById('rHP').value.trim(),
+    Kecamatan: document.getElementById('rKec').value,
+    Spesialisasi: document.getElementById('rSpec').value,
+    StatusAktif: document.getElementById('rStatus').value
+  };
+  if (!payload.NamaLengkap) { toast('Nama relawan wajib diisi', 'warning'); return; }
+  showLoading('Menyimpan data relawan...');
+  try {
+    const res = await apiPost('addRelawan', payload);
+    hideLoading();
+    if (res.ok) {
+      closeModal();
+      Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Relawan berhasil ditambahkan.', timer: 1800, showConfirmButton: false });
+      loadRelawan();
+    } else toast(res.msg || 'Gagal menyimpan', 'error');
+  } catch (e) {
+    hideLoading();
+    toast('Gagal terhubung ke server', 'error');
+  }
+}
+
+/* ================== LOGISTIK ================== */
+async function loadLogistik() {
+  const list = document.getElementById('listLogistik');
+  list.className = 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5';
+  list.innerHTML = skeletonCards(6);
+  try {
+    const res = await apiGet('logistik');
+    dataCache.logistik = res.ok ? res.data : [];
+    renderLogistik();
+  } catch (e) {
+    list.innerHTML = '<p class="text-rose-500 text-center py-6 col-span-full text-sm">Gagal memuat data logistik</p>';
+  }
+}
+
+function setLogistikView(mode) {
+  logistikViewMode = mode;
+  document.getElementById('logViewGrid').className = mode === 'grid'
+    ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-navy-900 shadow-xs transition'
+    : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 transition';
+  document.getElementById('logViewTable').className = mode === 'table'
+    ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-navy-900 shadow-xs transition'
+    : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 transition';
+  renderLogistik();
+}
+
+function sortLogistikArray(arr) {
+  return [...arr].sort((a, b) => {
+    const res = (a.NamaAlat || '').toString().localeCompare((b.NamaAlat || '').toString(), 'id-ID', { sensitivity: 'base' });
+    return sortLogistikMode === 'az' ? res : -res;
+  });
+}
+
+function toggleSortLogistik() {
+  sortLogistikMode = sortLogistikMode === 'az' ? 'za' : 'az';
+  renderLogistik();
+}
+
+function renderLogistik() {
+  const list = document.getElementById('listLogistik');
+  const q = document.getElementById('searchLogistik').value.toLowerCase();
+  const kond = document.getElementById('filterLogKondisi').value.toLowerCase();
+
+  const totalAll = dataCache.logistik.length;
+  const baikAll = dataCache.logistik.filter(l => String(l.Kondisi).toLowerCase() === 'baik').length;
+  document.getElementById('logStatTotal').textContent = totalAll;
+  document.getElementById('logStatBaik').textContent = baikAll;
+  document.getElementById('logStatRusak').textContent = Math.max(0, totalAll - baikAll);
+
+  let data = dataCache.logistik.filter(l =>
+    (!q || (l.NamaAlat || '').toLowerCase().includes(q) || (l.Kategori || '').toLowerCase().includes(q) || (l.KodeBarang || '').toLowerCase().includes(q)) &&
+    (!kond || String(l.Kondisi || '').toLowerCase() === kond)
+  );
+  data = sortLogistikArray(data);
+
+  document.getElementById('btnSortLogistik').textContent = sortLogistikMode === 'az' ? '🔤 A → Z' : '🔤 Z → A';
+
+  if (!data.length) {
+    list.className = 'block';
+    list.innerHTML = '<div class="bg-white rounded-2xl p-10 text-center text-slate-400 text-sm border border-slate-100">Tidak ada data logistik sesuai filter</div>';
+    return;
+  }
+
+  if (logistikViewMode === 'table') {
+    list.className = 'bg-white rounded-2xl shadow-card border border-slate-100 overflow-x-auto';
+    list.innerHTML = `
+      <table class="w-full text-left text-xs min-w-[640px]">
+        <thead class="bg-navy-900 text-white uppercase tracking-wider text-[10px]">
+          <tr>
+            <th class="px-4 py-3 font-bold">Kode</th>
+            <th class="px-4 py-3 font-bold">Nama Alat</th>
+            <th class="px-4 py-3 font-bold">Kategori</th>
+            <th class="px-4 py-3 font-bold text-center">Stok</th>
+            <th class="px-4 py-3 font-bold">Kondisi</th>
+            <th class="px-4 py-3 font-bold">Lokasi</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          ${data.map(l => {
+            const baik = String(l.Kondisi).toLowerCase() === 'baik';
+            return `
+              <tr class="hover:bg-brand-50/40 transition">
+                <td class="px-4 py-3 font-mono font-semibold text-brand-600">${escapeHtml(l.KodeBarang)}</td>
+                <td class="px-4 py-3 font-bold text-navy-900">${escapeHtml(l.NamaAlat)}</td>
+                <td class="px-4 py-3 text-slate-600">${escapeHtml(l.Kategori || '-')}</td>
+                <td class="px-4 py-3 text-center font-bold text-navy-900 tabular">${escapeHtml(l.JumlahTotal || 0)}</td>
+                <td class="px-4 py-3"><span class="badge ${baik ? 'badge-baik' : 'badge-rusak'}">${escapeHtml(l.Kondisi || '?')}</span></td>
+                <td class="px-4 py-3 text-slate-500">${escapeHtml(l.Lokasi || '-')}</td>
+              </tr>`;
+          }).join('')}
+        </tbody>
+      </table>`;
+    return;
+  }
+
+  list.className = 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5';
+  list.innerHTML = data.map(l => {
+    const baik = String(l.Kondisi).toLowerCase() === 'baik';
+    return `
+      <div class="bg-white rounded-2xl p-4 shadow-card border border-slate-100 hover:border-brand-300 transition flex flex-col justify-between">
+        <div class="flex justify-between items-start gap-2">
+          <div class="min-w-0 flex-1">
+            <span class="font-mono text-[10px] font-bold bg-brand-50 text-brand-700 px-2 py-0.5 rounded-md">${escapeHtml(l.KodeBarang)}</span>
+            <p class="font-bold text-navy-900 text-sm truncate mt-1.5">${escapeHtml(l.NamaAlat)}</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">🏷️ ${escapeHtml(l.Kategori || '-')}</p>
+          </div>
+          <span class="badge ${baik ? 'badge-baik' : 'badge-rusak'}">${escapeHtml(l.Kondisi || '?')}</span>
+        </div>
+        <div class="flex items-center justify-between mt-3.5 pt-2.5 border-t border-slate-100 text-xs">
+          <span class="text-slate-600">Stok: <b class="text-navy-900 font-mono">${escapeHtml(l.JumlahTotal || 0)}</b> unit</span>
+          <span class="text-slate-500 truncate max-w-[160px]">📍 ${escapeHtml(l.Lokasi || '-')}</span>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function showModalLogistik() {
+  document.getElementById('modalTitle').textContent = 'Tambah Alat / Logistik';
+  document.getElementById('modalBody').innerHTML = `
+    <div class="space-y-3.5">
+      <div><label class="text-xs font-semibold text-slate-600">Kode Barang <span class="text-rose-500">*</span></label>
+        <input id="lKode" placeholder="Contoh: PRH-001" class="w-full mt-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-mono outline-none focus:bg-white focus:border-brand-500"></div>
+      <div><label class="text-xs font-semibold text-slate-600">Nama Alat <span class="text-rose-500">*</span></label>
+        <input id="lNama" placeholder="Nama Alat / Logistik" class="w-full mt-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:bg-white focus:border-brand-500"></div>
+      <div><label class="text-xs font-semibold text-slate-600">Kategori</label>
+        <select id="lKat" class="w-full mt-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-brand-500">
+          <option>Perahu/SAR</option><option>Set Vertikal</option><option>Set Water</option><option>Set Navigasi</option><option>Dapur Umum</option><option>Tenda</option><option>Medis</option><option>Sembako</option><option>Lainnya</option>
+        </select></div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <div><label class="text-xs font-semibold text-slate-600">Jumlah</label>
+          <input id="lJml" type="number" min="0" placeholder="0" class="w-full mt-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-brand-500"></div>
+        <div><label class="text-xs font-semibold text-slate-600">Kondisi</label>
+          <select id="lKondisi" class="w-full mt-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-brand-500"><option>Baik</option><option>Rusak</option></select></div>
+      </div>
+      <div><label class="text-xs font-semibold text-slate-600">Lokasi Penyimpanan</label>
+        <input id="lLokasi" placeholder="Contoh: Gudang Posko" class="w-full mt-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:bg-white focus:border-brand-500"></div>
+      <button onclick="saveLogistik()" class="w-full bg-brand-500 hover:bg-brand-600 text-white font-bold py-3 rounded-xl shadow-orange transition">SIMPAN LOGISTIK</button>
+    </div>`;
+  document.getElementById('modal').classList.remove('hidden');
+}
+
+async function saveLogistik() {
+  const payload = {
+    KodeBarang: document.getElementById('lKode').value.trim(),
+    NamaAlat: document.getElementById('lNama').value.trim(),
+    Kategori: document.getElementById('lKat').value,
+    JumlahTotal: document.getElementById('lJml').value || 0,
+    Kondisi: document.getElementById('lKondisi').value,
+    Lokasi: document.getElementById('lLokasi').value.trim()
+  };
+  if (!payload.KodeBarang || !payload.NamaAlat) { toast('Kode dan Nama alat wajib diisi', 'warning'); return; }
+  showLoading('Menyimpan logistik...');
+  try {
+    const res = await apiPost('addLogistik', payload);
+    hideLoading();
+    if (res.ok) {
+      closeModal();
+      Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Logistik berhasil ditambahkan.', timer: 1800, showConfirmButton: false });
+      loadLogistik();
+    } else toast(res.msg || 'Gagal menyimpan', 'error');
+  } catch (e) {
+    hideLoading();
+    toast('Gagal terhubung ke server', 'error');
+  }
+}
+
+/* ================== LAPORAN KEJADIAN ================== */
+async function loadLaporan() {
+  const list = document.getElementById('listLaporan');
+  list.innerHTML = skeletonCards(3);
+  try {
+    const res = await apiGet('laporan');
+    dataCache.laporan = res.ok ? res.data : [];
+    renderLaporan();
+  } catch (e) {
+    list.innerHTML = '<p class="text-rose-500 text-center py-6 text-sm">Gagal memuat riwayat laporan</p>';
+  }
+}
+
+function renderLaporan() {
+  const list = document.getElementById('listLaporan');
+  if (!dataCache.laporan.length) {
+    list.innerHTML = '<div class="text-center text-slate-400 py-10 bg-white rounded-3xl border border-slate-100 text-sm">Belum ada laporan kejadian</div>';
+    return;
+  }
+  list.innerHTML = dataCache.laporan.slice().reverse().slice(0, 20).map(l => {
+    const dObj = new Date(l.TanggalWaktu);
+    const tglStr = isNaN(dObj) ? '-' : dObj.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+    return `
+      <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-card border border-slate-100 border-l-4 border-l-rose-500">
+        <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
+          <div class="flex items-center gap-2">
+            <span class="badge bg-rose-100 text-rose-700">${escapeHtml(l.JenisBencana || 'Bencana')}</span>
+            <span class="badge bg-brand-50 text-brand-700">${escapeHtml(l.Status || 'Baru')}</span>
+          </div>
+          <span class="text-[11px] text-slate-400 font-mono">${tglStr}</span>
+        </div>
+        <p class="font-bold text-navy-900 text-sm">📍 ${escapeHtml(l.Lokasi || '-')} <span class="text-slate-500 font-medium">(${escapeHtml(l.Kecamatan || '-')})</span></p>
+        <p class="text-xs text-slate-600 mt-1.5 leading-relaxed bg-slate-50 p-2.5 rounded-xl">${escapeHtml(l.Dampak || '-')}</p>
+        <div class="flex flex-wrap items-center justify-between gap-2 mt-3 pt-2.5 border-t border-slate-100 text-xs">
+          <span class="text-slate-500">Pelapor: <b class="text-navy-900">${escapeHtml(l.Pelapor || '-')}</b></span>
+          <div class="flex items-center gap-2">
+            ${l.LinkFoto ? `<a href="${escapeHtml(l.LinkFoto)}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-semibold transition">📷 Foto</a>` : ''}
+            ${l.Latitude ? `<a href="https://maps.google.com/?q=${encodeURIComponent(l.Latitude + ',' + l.Longitude)}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-navy-900/5 text-navy-900 hover:bg-navy-900/10 font-semibold transition">🗺️ Peta</a>` : ''}
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function ambilGPS() {
+  if (!navigator.geolocation) { toast('GPS tidak didukung perangkat ini', 'error'); return; }
+  showLoading('Mengambil koordinat GPS...');
+  navigator.geolocation.getCurrentPosition(p => {
+    hideLoading();
+    document.getElementById('lapLat').value = p.coords.latitude.toFixed(6);
+    document.getElementById('lapLng').value = p.coords.longitude.toFixed(6);
+    toast('Koordinat GPS berhasil didapatkan', 'success');
+  }, e => {
+    hideLoading();
+    toast('Gagal ambil GPS: ' + e.message, 'error');
+  }, { enableHighAccuracy: true, timeout: 10000 });
+}
+
+function clearFotoPreview() {
+  const input = document.getElementById('lapFoto');
+  if (input) input.value = '';
+  document.getElementById('fotoPreview').classList.add('hidden');
+}
+
+document.addEventListener('change', e => {
+  if (e.target.id === 'lapFoto') {
+    const f = e.target.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = ev => {
+      document.getElementById('fotoImg').src = ev.target.result;
+      document.getElementById('fotoPreview').classList.remove('hidden');
+    };
+    r.readAsDataURL(f);
+  }
+});
+
+async function submitLaporan() {
+  const lokasi = document.getElementById('lapLokasi').value.trim();
+  const dampak = document.getElementById('lapDampak').value.trim();
+  if (!lokasi || !dampak) { toast('Lokasi dan Dampak wajib diisi', 'warning'); return; }
+
+  const foto = document.getElementById('lapFoto').files[0];
+  let linkFoto = '';
+  showLoading(foto ? 'Mengunggah foto dokumentasi...' : 'Mengirim laporan kejadian...');
+  try {
+    if (foto) {
+      const b64 = await new Promise(r => { const fr = new FileReader(); fr.onload = e => r(e.target.result); fr.readAsDataURL(foto); });
+      // FIX KOMPATIBILITAS: kode.gs membaca data.filename & data.base64 di root body JSON
+      const up = await apiPost('uploadFoto', {}, null, { filename: Date.now() + '_' + foto.name, base64: b64 });
+      if (up.ok) linkFoto = up.directUrl || up.url || '';
+    }
+
+    document.getElementById('loadingText').textContent = 'Menyimpan laporan...';
+    const payload = {
+      TanggalWaktu: document.getElementById('lapTanggal').value || new Date().toISOString(),
+      JenisBencana: document.getElementById('lapJenis').value,
+      Lokasi: lokasi,
+      Kecamatan: document.getElementById('lapKec').value,
+      Latitude: document.getElementById('lapLat').value.trim(),
+      Longitude: document.getElementById('lapLng').value.trim(),
+      Dampak: dampak,
+      Pelapor: document.getElementById('lapPelapor').value.trim() || currentUser.Nama,
+      LinkFoto: linkFoto,
+      Status: 'Baru'
+    };
+    const res = await apiPost('addLaporan', payload);
+    hideLoading();
+    if (res.ok) {
+      Swal.fire({ icon: 'success', title: 'Laporan Terkirim!', text: 'Terima kasih atas laporannya.', confirmButtonColor: '#F97316' });
+      ['lapLokasi', 'lapDampak', 'lapLat', 'lapLng'].forEach(i => document.getElementById(i).value = '');
+      clearFotoPreview();
+      loadLaporan();
+    } else toast(res.msg || 'Gagal mengirim laporan', 'error');
+  } catch (e) {
+    hideLoading();
+    toast('Gagal mengirim laporan ke server', 'error');
+  }
+}
+
+/* ================== POSKO & PIKET ================== */
+let poskoViewMode = 'grid';
+
+function setPoskoView(mode) {
+  poskoViewMode = mode;
+  document.getElementById('jpViewGrid').className = mode === 'grid'
+    ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-navy-900 shadow-xs transition'
+    : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 transition';
+  document.getElementById('jpViewTable').className = mode === 'table'
+    ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-navy-900 shadow-xs transition'
+    : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 transition';
+  renderPosko();
+}
+
+function getShiftMeta(shiftStr) {
+  const s = String(shiftStr || '').toLowerCase();
+  if (s.includes('sore')) {
+    return { icon: '🌅', badge: 'bg-orange-50 text-brand-700 border border-orange-200', accent: 'bg-brand-500', label: shiftStr || 'Sore' };
+  }
+  if (s.includes('malam')) {
+    return { icon: '🌙', badge: 'bg-indigo-50 text-indigo-700 border border-indigo-200', accent: 'bg-navy-800', label: shiftStr || 'Malam' };
+  }
+  return { icon: '🕐', badge: 'bg-teal-50 text-teal-700 border border-teal-200', accent: 'bg-teal-500', label: shiftStr || 'Custom' };
+}
+
+async function loadPosko() {
+  const list = document.getElementById('listPosko');
+  list.className = 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5';
+  list.innerHTML = skeletonCards(4);
+  try {
+    const res = await apiGet('posko');
+    dataCache.posko = res.ok ? res.data : [];
+    renderPosko();
+  } catch (e) {
+    list.innerHTML = '<p class="text-rose-500 text-center py-6 col-span-full text-sm">Gagal memuat jadwal posko</p>';
+  }
+}
+
+function renderPosko() {
+  const list = document.getElementById('listPosko');
+  const all = dataCache.posko || [];
+  const soreCount = all.filter(p => String(p.Shift || '').toLowerCase().includes('sore')).length;
+  const malamCount = all.filter(p => String(p.Shift || '').toLowerCase().includes('malam')).length;
+
+  const elTot = document.getElementById('jpStatTotal');
+  const elSore = document.getElementById('jpStatSore');
+  const elMal = document.getElementById('jpStatMalam');
+  if (elTot) elTot.textContent = all.length;
+  if (elSore) elSore.textContent = soreCount;
+  if (elMal) elMal.textContent = malamCount;
+
+  if (!all.length) {
+    list.className = 'block';
+    list.innerHTML = '<div class="bg-white rounded-2xl p-10 text-center text-slate-400 text-sm border border-slate-100">Belum ada jadwal piket</div>';
+    return;
+  }
+
+  const rows = all.slice().reverse();
+
+  // TABLE VIEW
+  if (poskoViewMode === 'table') {
+    list.className = 'bg-white rounded-2xl shadow-card border border-slate-100 overflow-x-auto';
+    list.innerHTML = `
+      <table class="w-full text-left text-xs min-w-[640px]">
+        <thead class="bg-navy-900 text-white uppercase tracking-wider text-[10px]">
+          <tr>
+            <th class="px-4 py-3 font-bold">Tanggal</th>
+            <th class="px-4 py-3 font-bold">Shift</th>
+            <th class="px-4 py-3 font-bold">Petugas Piket</th>
+            <th class="px-4 py-3 font-bold">Lokasi Posko</th>
+            <th class="px-4 py-3 font-bold">Keterangan</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          ${rows.map(p => {
+            const dObj = new Date(p.Tanggal);
+            const tglStr = isNaN(dObj) ? '-' : dObj.toLocaleDateString('id-ID', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+            const sm = getShiftMeta(p.Shift);
+            return `
+              <tr class="hover:bg-brand-50/40 transition align-top">
+                <td class="px-4 py-3 font-bold text-navy-900 whitespace-nowrap">${tglStr}</td>
+                <td class="px-4 py-3 whitespace-nowrap">
+                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${sm.badge}">${sm.icon} ${escapeHtml(sm.label)}</span>
+                </td>
+                <td class="px-4 py-3 text-slate-700 font-medium">${escapeHtml(p.NamaPetugas || '-')}</td>
+                <td class="px-4 py-3 text-slate-600 whitespace-nowrap">📍 ${escapeHtml(p.LokasiPosko || '-')}</td>
+                <td class="px-4 py-3 text-slate-500">${escapeHtml(p.Keterangan || '-')}</td>
+              </tr>`;
+          }).join('')}
+        </tbody>
+      </table>`;
+    return;
+  }
+
+  // CARD VIEW
+  list.className = 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5';
+  list.innerHTML = rows.map(p => {
+    const dObj = new Date(p.Tanggal);
+    const hasDate = !isNaN(dObj);
+    const dayNum = hasDate ? dObj.toLocaleDateString('id-ID', { day: '2-digit' }) : '--';
+    const monShort = hasDate ? dObj.toLocaleDateString('id-ID', { month: 'short' }) : '';
+    const dayName = hasDate ? dObj.toLocaleDateString('id-ID', { weekday: 'long' }) : '-';
+    const yearNum = hasDate ? dObj.getFullYear() : '';
+    const petugas = (p.NamaPetugas || '').split(',').map(s => s.trim()).filter(Boolean);
+    const sm = getShiftMeta(p.Shift);
+
+    return `
+      <article class="bg-white rounded-2xl shadow-card border border-slate-100 hover:border-brand-300 transition overflow-hidden flex flex-col">
+        <div class="h-1 w-full ${sm.accent}"></div>
+
+        <div class="p-4 flex-1 flex flex-col gap-3">
+          <!-- Header: Date Box + Weekday + Shift Badge -->
+          <div class="flex items-start justify-between gap-2.5">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-12 h-12 rounded-xl bg-navy-900 text-white flex flex-col items-center justify-center flex-shrink-0 shadow-sm">
+                <span class="font-display font-extrabold text-base leading-none tabular">${dayNum}</span>
+                <span class="text-[9px] uppercase tracking-wider text-orange-300 font-bold mt-0.5">${monShort}</span>
+              </div>
+              <div class="min-w-0">
+                <h4 class="font-display font-bold text-navy-900 text-sm leading-tight truncate">${dayName}</h4>
+                <p class="text-[11px] font-medium text-slate-400 mt-0.5">${yearNum || 'Terjadwal'}</p>
+              </div>
+            </div>
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold flex-shrink-0 ${sm.badge}">
+              ${sm.icon} ${escapeHtml(sm.label)}
+            </span>
+          </div>
+
+          <!-- Petugas Chips -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Petugas Piket</p>
+              <span class="text-[10px] font-bold text-navy-800 bg-navy-900/5 px-2 py-0.5 rounded-full tabular">${petugas.length} orang</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${petugas.length
+                ? petugas.map(nama => `
+                  <span class="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-200 text-navy-900 text-[11px] font-semibold pl-1.5 pr-2.5 py-1 rounded-full">
+                    <span class="w-4 h-4 rounded-full bg-navy-900 text-orange-300 text-[9px] font-display font-extrabold flex items-center justify-center flex-shrink-0">${escapeHtml(nama[0].toUpperCase())}</span>
+                    <span>${escapeHtml(nama)}</span>
+                  </span>`).join('')
+                : '<span class="text-xs text-slate-400">-</span>'}
+            </div>
+          </div>
+
+          <!-- Lokasi & Keterangan -->
+          <div class="mt-auto pt-2.5 border-t border-slate-100 space-y-2">
+            <div class="flex items-center gap-2 text-xs text-slate-700 bg-slate-50 border border-slate-100 rounded-xl px-3 py-2">
+              <span class="flex-shrink-0">📍</span>
+              <span class="font-semibold text-navy-900 truncate">${escapeHtml(p.LokasiPosko || '-')}</span>
+            </div>
+            ${p.Keterangan ? `<p class="text-[11px] text-slate-600 bg-amber-50/70 border border-amber-100 rounded-xl px-3 py-2 leading-snug">📌 ${escapeHtml(p.Keterangan)}</p>` : ''}
+          </div>
+        </div>
+      </article>`;
+  }).join('');
+}
+
+let selectedPoskoPetugas = [];
+
+async function showModalPosko() {
+  selectedPoskoPetugas = [];
+  if (!dataCache.relawan.length) {
+    showLoading('Memuat daftar relawan...');
+    try { const res = await apiGet('relawan'); dataCache.relawan = res.ok ? res.data : []; } catch {}
+    hideLoading();
+  }
+  const relawanAktif = dataCache.relawan.filter(r => String(r.StatusAktif).toLowerCase() === 'aktif');
+
+  document.getElementById('modalTitle').textContent = '📅 Tambah Jadwal Piket';
+  document.getElementById('modalBody').innerHTML = `
+    <div class="space-y-3.5">
+      <div><label class="text-xs font-semibold text-slate-600 mb-1 block">📅 Tanggal</label>
+        <input id="pTgl" type="date" value="${new Date().toISOString().split('T')[0]}" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-brand-500"></div>
+      <div><label class="text-xs font-semibold text-slate-600 mb-1 block">🕐 Shift</label>
+        <select id="pShift" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-brand-500">
+          <option>Sore (18:00-21:00)</option><option>Malam (21:00-23:59)</option><option>Custom</option>
+        </select></div>
+      <div>
+        <div class="flex justify-between items-center mb-1.5">
+          <label class="text-xs font-semibold text-slate-600">👥 Petugas Piket <span class="text-brand-600 font-bold" id="countPoskoPetugas">(0/7)</span></label>
+          <button type="button" onclick="toggleAllPoskoPetugas()" class="text-xs text-brand-600 font-bold hover:underline">Pilih Semua</button>
+        </div>
+        <div class="border border-slate-200 rounded-xl max-h-44 overflow-y-auto custom-scroll p-2 space-y-1 bg-slate-50">
+          ${relawanAktif.length ? relawanAktif.map(r => `
+            <label class="flex items-center gap-2.5 p-2 hover:bg-white rounded-lg cursor-pointer transition">
+              <input type="checkbox" value="${escapeHtml(r.NamaLengkap)}" onchange="updatePoskoPetugas(this)" class="posko-cb w-4 h-4 accent-orange-500">
+              <div class="min-w-0 flex-1">
+                <p class="text-xs text-navy-900 truncate font-semibold">${escapeHtml(r.NamaLengkap)}</p>
+                <p class="text-[10px] text-slate-400 truncate">${escapeHtml(r.Spesialisasi || 'Umum')} · ${escapeHtml(r.Kecamatan || '-')}</p>
+              </div>
+            </label>`).join('') : '<p class="text-xs text-slate-400 text-center py-4">Belum ada relawan aktif.</p>'}
+        </div>
+      </div>
+      <div><label class="text-xs font-semibold text-slate-600 mb-1 block">📍 Lokasi Posko <span class="text-rose-500">*</span></label>
+        <input id="pLokasi" type="text" placeholder="Contoh: Posko Utama MDMC" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:bg-white focus:border-brand-500"></div>
+      <div><label class="text-xs font-semibold text-slate-600 mb-1 block">📝 Keterangan</label>
+        <textarea id="pKet" rows="2" placeholder="Catatan tambahan..." class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:bg-white focus:border-brand-500"></textarea></div>
+      <button onclick="savePosko()" class="w-full bg-brand-500 hover:bg-brand-600 text-white font-bold py-3 rounded-xl shadow-orange transition">💾 SIMPAN JADWAL</button>
+    </div>`;
+  document.getElementById('modal').classList.remove('hidden');
+}
+
+function updatePoskoPetugas(inputEl) {
+  const checked = document.querySelectorAll('.posko-cb:checked');
+  if (checked.length > 7) {
+    if (inputEl) inputEl.checked = false;
+    toast('Maksimal 7 petugas!', 'warning');
+    return;
+  }
+  selectedPoskoPetugas = Array.from(checked).map(cb => cb.value);
+  const counter = document.getElementById('countPoskoPetugas');
+  if (counter) {
+    counter.textContent = `(${selectedPoskoPetugas.length}/7)`;
+    counter.classList.toggle('text-rose-500', selectedPoskoPetugas.length === 7);
+  }
+}
+
+function toggleAllPoskoPetugas() {
+  const boxes = document.querySelectorAll('.posko-cb');
+  const allChecked = Array.from(boxes).every(cb => cb.checked);
+  let count = 0;
+  boxes.forEach(cb => { cb.checked = !allChecked && count++ < 7; });
+  updatePoskoPetugas(null);
+}
+
+async function savePosko() {
+  if (!selectedPoskoPetugas.length) { toast('Pilih minimal 1 petugas', 'warning'); return; }
+  const payload = {
+    Tanggal: document.getElementById('pTgl').value,
+    Shift: document.getElementById('pShift').value,
+    NamaPetugas: selectedPoskoPetugas.join(', '),
+    LokasiPosko: document.getElementById('pLokasi').value.trim(),
+    Keterangan: document.getElementById('pKet').value.trim()
+  };
+  if (!payload.Tanggal || !payload.LokasiPosko) { toast('Tanggal & Lokasi wajib diisi', 'warning'); return; }
+  showLoading('Menyimpan jadwal piket...');
+  try {
+    const res = await apiPost('addPosko', payload);
+    hideLoading();
+    if (res.ok) {
+      closeModal();
+      Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Jadwal piket ditambahkan.', timer: 1800, showConfirmButton: false });
+      loadPosko();
+    } else toast(res.msg || 'Gagal menyimpan', 'error');
+  } catch (e) {
+    hideLoading();
+    toast('Gagal terhubung ke server', 'error');
+  }
+}
+
+function closeModal() { document.getElementById('modal').classList.add('hidden'); }
+
+function switchPoskoTab(tab, el) {
+  document.querySelectorAll('.posko-tab').forEach(b => {
+    b.classList.remove('bg-navy-900', 'text-white', 'shadow-sm');
+    b.classList.add('text-slate-500', 'hover:text-navy-900');
+  });
+  el.classList.add('bg-navy-900', 'text-white', 'shadow-sm');
+  el.classList.remove('text-slate-500', 'hover:text-navy-900');
+
+  document.getElementById('sub-jadwal').classList.toggle('hidden', tab !== 'jadwal');
+  document.getElementById('sub-laporan').classList.toggle('hidden', tab !== 'laporan');
+  if (tab === 'laporan') loadLaporanPiket();
+}
+
+let selectedPetugas = [];
+let laporanPiketData = [];
+let laporanPiketViewMode = 'timeline';
+
+function setLaporanPiketView(mode) {
+  laporanPiketViewMode = mode;
+  document.getElementById('lpViewTimeline').className = mode === 'timeline'
+    ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-navy-900 shadow-xs transition'
+    : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 transition';
+  document.getElementById('lpViewTable').className = mode === 'table'
+    ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-navy-900 shadow-xs transition'
+    : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 transition';
+  renderLaporanPiket(laporanPiketData);
+}
+
+async function loadLaporanPiket() {
+  const list = document.getElementById('listLaporanPiket');
+  list.className = 'space-y-3';
+  list.innerHTML = skeletonCards(4);
+  try {
+    const res = await apiGet('laporanPiket');
+    laporanPiketData = res.ok ? res.data : [];
+    renderLaporanPiket(laporanPiketData);
+  } catch (e) {
+    list.innerHTML = '<p class="text-rose-500 text-center py-6 text-sm">Gagal memuat laporan piket</p>';
+  }
+}
+
+function renderLaporanPiket(data) {
+  const list = document.getElementById('listLaporanPiket');
+  const total = data.length;
+  const normalCount = data.filter(lp => (lp.KondisiPosko || 'Normal') === 'Normal').length;
+  const siagaCount = Math.max(0, total - normalCount);
+
+  const elTot = document.getElementById('lpStatTotal');
+  const elNor = document.getElementById('lpStatNormal');
+  const elSia = document.getElementById('lpStatSiaga');
+  if (elTot) elTot.textContent = total;
+  if (elNor) elNor.textContent = normalCount;
+  if (elSia) elSia.textContent = siagaCount;
+
+  if (!data.length) {
+    list.className = 'block';
+    list.innerHTML = '<div class="bg-white rounded-2xl p-10 text-center text-slate-400 text-sm border border-slate-100">Belum ada laporan piket</div>';
+    return;
+  }
+
+  const kondisiStyle = {
+    'Normal':          { badge: 'bg-emerald-50 text-emerald-700 border border-emerald-200', dot: 'bg-emerald-500', ring: 'ring-emerald-100' },
+    'Siaga':           { badge: 'bg-amber-50 text-amber-700 border border-amber-200',       dot: 'bg-amber-500',   ring: 'ring-amber-100' },
+    'Tanggap Darurat': { badge: 'bg-rose-50 text-rose-700 border border-rose-200',          dot: 'bg-rose-500',    ring: 'ring-rose-100' }
+  };
+  const iconCuaca = {
+    'Cerah':'☀️','Berawan':'⛅','Mendung':'☁️','Hujan Ringan':'🌦️',
+    'Hujan Sedang':'🌧️','Hujan Lebat':'⛈️','Berangin':'💨'
+  };
+  const isAdmin = String(currentUser?.Role || '').toLowerCase() === 'admin';
+  const rows = data.slice().reverse();
+
+  // TABLE VIEW
+  if (laporanPiketViewMode === 'table') {
+    list.className = 'bg-white rounded-2xl shadow-card border border-slate-100 overflow-x-auto';
+    list.innerHTML = `
+      <table class="w-full text-left text-xs min-w-[720px]">
+        <thead class="bg-navy-900 text-white uppercase tracking-wider text-[10px]">
+          <tr>
+            <th class="px-4 py-3 font-bold">Tanggal &amp; Shift</th>
+            <th class="px-4 py-3 font-bold">Kondisi</th>
+            <th class="px-4 py-3 font-bold">Cuaca</th>
+            <th class="px-4 py-3 font-bold">Petugas</th>
+            <th class="px-4 py-3 font-bold">Tindakan</th>
+            <th class="px-4 py-3 font-bold">Pelapor</th>
+            ${isAdmin ? '<th class="px-4 py-3 font-bold text-right">Aksi</th>' : ''}
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          ${rows.map(lp => {
+            const dObj = new Date(lp.Tanggal);
+            const tglStr = isNaN(dObj) ? '-' : dObj.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+            const st = kondisiStyle[lp.KondisiPosko] || { badge: 'bg-slate-100 text-slate-700 border border-slate-200', dot: 'bg-slate-400' };
+            return `
+              <tr class="hover:bg-brand-50/40 transition align-top">
+                <td class="px-4 py-3 whitespace-nowrap">
+                  <p class="font-bold text-navy-900">${tglStr}</p>
+                  <p class="text-[11px] text-slate-500 font-mono mt-0.5">${escapeHtml(lp.JamMulai || '-')}–${escapeHtml(lp.JamSelesai || '-')}</p>
+                </td>
+                <td class="px-4 py-3 whitespace-nowrap">
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${st.badge}">
+                    <span class="w-1.5 h-1.5 rounded-full ${st.dot}"></span>${escapeHtml(lp.KondisiPosko || 'Normal')}
+                  </span>
+                </td>
+                <td class="px-4 py-3 whitespace-nowrap text-slate-700">${iconCuaca[lp.KondisiCuaca] || '🌤️'} ${escapeHtml(lp.KondisiCuaca || '-')}</td>
+                <td class="px-4 py-3 text-slate-700 max-w-[180px]">${escapeHtml(lp.NamaPetugas || '-')}</td>
+                <td class="px-4 py-3 text-slate-700 max-w-[220px] whitespace-pre-line">${escapeHtml(lp.Tindakan || '-')}${lp.Catatan ? `<p class="text-[10px] text-brand-700 mt-1">📌 ${escapeHtml(lp.Catatan)}</p>` : ''}</td>
+                <td class="px-4 py-3 whitespace-nowrap font-semibold text-navy-900">${escapeHtml(lp.Pelapor || '-')}</td>
+                ${isAdmin ? `<td class="px-4 py-3 text-right whitespace-nowrap"><button onclick="deleteLaporanPiket('${escapeHtml(lp.ID)}')" class="text-rose-500 hover:text-rose-700 font-bold">🗑️</button></td>` : ''}
+              </tr>`;
+          }).join('')}
+        </tbody>
+      </table>`;
+    return;
+  }
+
+  // TIMELINE LOGBOOK VIEW
+  list.className = 'relative pl-5 sm:pl-6 space-y-3.5 before:content-[""] before:absolute before:left-[7px] sm:before:left-[9px] before:top-3 before:bottom-3 before:w-[2px] before:bg-slate-200';
+  list.innerHTML = rows.map(lp => {
+    const petugas = (lp.NamaPetugas || '').split(',').map(s => s.trim()).filter(Boolean);
+    const dObj = new Date(lp.Tanggal);
+    const hasDate = !isNaN(dObj);
+    const dayName = hasDate ? dObj.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : '-';
+    const st = kondisiStyle[lp.KondisiPosko] || { badge: 'bg-slate-100 text-slate-700 border border-slate-200', dot: 'bg-slate-400', ring: 'ring-slate-100' };
+    const pelapor = (lp.Pelapor || '-').trim();
+    const pelaporInit = pelapor !== '-' ? pelapor[0].toUpperCase() : '?';
+
+    return `
+      <div class="relative">
+        <!-- Timeline Dot -->
+        <span class="absolute -left-5 sm:-left-6 top-5 w-4 h-4 rounded-full ${st.dot} ring-4 ${st.ring} border-2 border-white shadow-xs"></span>
+
+        <article class="bg-white rounded-2xl shadow-card border border-slate-100 hover:border-brand-300 transition overflow-hidden">
+          <!-- Top Bar -->
+          <div class="px-4 py-3 bg-slate-50/70 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
+              <span class="font-display font-bold text-navy-900 text-sm">${dayName}</span>
+              <span class="text-slate-300">•</span>
+              <span class="text-xs font-mono font-semibold text-slate-600 tabular">${escapeHtml(lp.JamMulai || '-')}–${escapeHtml(lp.JamSelesai || '-')}</span>
+            </div>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold flex-shrink-0 ${st.badge}">
+              <span class="w-1.5 h-1.5 rounded-full ${st.dot}"></span>${escapeHtml(lp.KondisiPosko || 'Normal')}
+            </span>
+          </div>
+
+          <!-- Body -->
+          <div class="p-4 space-y-3">
+            <!-- Quick Meta Pills -->
+            <div class="flex flex-wrap items-center gap-2 text-[11px]">
+              <span class="inline-flex items-center gap-1 bg-slate-100 text-slate-700 font-semibold px-2.5 py-1 rounded-lg">🕐 ${escapeHtml(lp.Shift || '-')}</span>
+              <span class="inline-flex items-center gap-1 bg-blue-50 text-blue-700 font-semibold px-2.5 py-1 rounded-lg">${iconCuaca[lp.KondisiCuaca] || '🌤️'} ${escapeHtml(lp.KondisiCuaca || '-')}</span>
+              <span class="inline-flex items-center gap-1 bg-brand-50 text-brand-700 font-semibold px-2.5 py-1 rounded-lg">👥 ${petugas.length} Petugas</span>
+            </div>
+
+            <!-- Tindakan -->
+            <div class="border-l-2 border-navy-800 pl-3 py-0.5">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Tindakan</p>
+              <p class="text-xs sm:text-sm text-navy-900 leading-relaxed whitespace-pre-line mt-0.5">${escapeHtml(lp.Tindakan || '-')}</p>
+            </div>
+
+            ${lp.Catatan ? `
+            <div class="flex items-start gap-2 bg-amber-50/70 border border-amber-100 rounded-xl px-3 py-2 text-xs text-amber-900">
+              <span class="leading-none mt-0.5 flex-shrink-0">📌</span>
+              <p class="leading-snug">${escapeHtml(lp.Catatan)}</p>
+            </div>` : ''}
+
+            <!-- Petugas Chips -->
+            ${petugas.length ? `
+            <div class="flex flex-wrap gap-1.5 pt-1">
+              ${petugas.map(p => `<span class="bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-medium px-2.5 py-0.5 rounded-full">${escapeHtml(p)}</span>`).join('')}
+            </div>` : ''}
+          </div>
+
+          <!-- Footer -->
+          <div class="px-4 py-2.5 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px]">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-5 h-5 rounded-full bg-navy-900 text-orange-300 text-[9px] font-display font-extrabold flex items-center justify-center flex-shrink-0">${escapeHtml(pelaporInit)}</span>
+              <span class="text-slate-500 truncate">Pelapor: <b class="text-navy-900">${escapeHtml(pelapor)}</b></span>
+            </div>
+            ${isAdmin ? `<button onclick="deleteLaporanPiket('${escapeHtml(lp.ID)}')" class="text-rose-500 hover:text-rose-700 font-bold hover:bg-rose-50 px-2 py-1 rounded-lg transition flex-shrink-0">🗑️ Hapus</button>` : ''}
+          </div>
+        </article>
+      </div>`;
+  }).join('');
+}
+
+async function deleteLaporanPiket(id) {
+  const conf = await Swal.fire({
+    title: 'Hapus Laporan Piket?',
+    text: 'Data yang dihapus tidak dapat dikembalikan.',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#E11D48',
+    cancelButtonColor: '#64748B',
+    confirmButtonText: 'Ya, Hapus',
+    cancelButtonText: 'Batal'
+  });
+  if (!conf.isConfirmed) return;
+  showLoading('Menghapus laporan...');
+  try {
+    const res = await apiPost('deleteLaporanPiket', {}, id);
+    hideLoading();
+    if (res.ok) {
+      toast('Laporan piket dihapus', 'success');
+      loadLaporanPiket();
+    } else toast(res.msg || 'Gagal menghapus', 'error');
+  } catch (e) {
+    hideLoading();
+    toast('Gagal terhubung ke server', 'error');
+  }
+}
+
+async function showModalLaporanPiket() {
+  if (!canInputRelawanOrAdmin()) {
+    Swal.fire({ icon: 'warning', title: 'Akses Dibatasi', text: 'Hanya akun Relawan dan Admin yang dapat membuat laporan piket baru.', confirmButtonColor: '#F97316' });
+    return;
+  }
+  selectedPetugas = [];
+  if (!dataCache.relawan.length) {
+    showLoading('Memuat daftar relawan...');
+    try { const res = await apiGet('relawan'); dataCache.relawan = res.ok ? res.data : []; } catch {}
+    hideLoading();
+  }
+  const relawanAktif = dataCache.relawan.filter(r => String(r.StatusAktif).toLowerCase() === 'aktif');
+
+  document.getElementById('modalTitle').textContent = '📝 Buat Laporan Piket';
+  document.getElementById('modalBody').innerHTML = `
+    <div class="space-y-3.5">
+      <div><label class="text-xs font-semibold text-slate-600 mb-1 block">📅 Tanggal Piket</label>
+        <input id="lpTgl" type="date" value="${new Date().toISOString().split('T')[0]}" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-brand-500"></div>
+      <div><label class="text-xs font-semibold text-slate-600 mb-1 block">🕐 Shift Piket</label>
+        <select id="lpShift" onchange="updateJamShift()" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-brand-500">
+          <option value="Sore (18:00-21:00)">Sore (18:00 - 21:00)</option>
+          <option value="Malam (21:00-23:59)">Malam (21:00 - 23:59)</option>
+          <option value="Custom">Custom / 24 Jam</option>
+        </select></div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <div><label class="text-xs text-slate-500 font-semibold">Jam Mulai</label>
+          <input id="lpJamMulai" type="time" value="18:00" class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"></div>
+        <div><label class="text-xs text-slate-500 font-semibold">Jam Selesai</label>
+          <input id="lpJamSelesai" type="time" value="21:00" class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"></div>
+      </div>
+      <div>
+        <div class="flex justify-between items-center mb-1.5">
+          <label class="text-xs font-semibold text-slate-600">👥 Petugas <span class="text-brand-600 font-bold" id="countPetugas">(0/7)</span></label>
+          <button onclick="toggleAllPetugas()" type="button" class="text-xs text-brand-600 font-bold hover:underline">Pilih Semua</button>
+        </div>
+        <div class="border border-slate-200 rounded-xl max-h-40 overflow-y-auto custom-scroll p-2 space-y-1 bg-slate-50">
+          ${relawanAktif.length ? relawanAktif.map(r => `
+            <label class="flex items-center gap-2.5 p-1.5 hover:bg-white rounded-lg cursor-pointer">
+              <input type="checkbox" value="${escapeHtml(r.NamaLengkap)}" onchange="updateSelectedPetugas(this)" class="petugas-cb w-4 h-4 accent-orange-500">
+              <div class="min-w-0 flex-1">
+                <p class="text-xs font-semibold text-navy-900 truncate">${escapeHtml(r.NamaLengkap)}</p>
+                <p class="text-[10px] text-slate-400 truncate">${escapeHtml(r.Spesialisasi || '-')} · ${escapeHtml(r.Kecamatan || '-')}</p>
+              </div>
+            </label>`).join('') : '<p class="text-xs text-slate-400 text-center py-2">Tidak ada relawan aktif</p>'}
+        </div>
+      </div>
+      <div>
+        <label class="text-xs font-semibold text-slate-600 mb-1.5 block">🏢 Kondisi Posko</label>
+        <div class="grid grid-cols-3 gap-2">
+          <label class="cursor-pointer"><input type="radio" name="kondisiPosko" value="Normal" checked class="hidden peer">
+            <div class="peer-checked:bg-emerald-600 peer-checked:text-white peer-checked:border-emerald-600 border-2 border-slate-200 rounded-xl p-2 text-center text-xs font-bold transition">✅<br>Normal</div></label>
+          <label class="cursor-pointer"><input type="radio" name="kondisiPosko" value="Siaga" class="hidden peer">
+            <div class="peer-checked:bg-amber-500 peer-checked:text-white peer-checked:border-amber-500 border-2 border-slate-200 rounded-xl p-2 text-center text-xs font-bold transition">⚠️<br>Siaga</div></label>
+          <label class="cursor-pointer"><input type="radio" name="kondisiPosko" value="Tanggap Darurat" class="hidden peer">
+            <div class="peer-checked:bg-rose-600 peer-checked:text-white peer-checked:border-rose-600 border-2 border-slate-200 rounded-xl p-2 text-center text-xs font-bold transition">🚨<br>Darurat</div></label>
+        </div>
+      </div>
+      <div><label class="text-xs font-semibold text-slate-600 mb-1 block">🌤️ Kondisi Cuaca</label>
+        <select id="lpCuaca" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-brand-500">
+          <option value="Cerah">☀️ Cerah</option><option value="Berawan">⛅ Berawan</option><option value="Mendung">☁️ Mendung</option>
+          <option value="Hujan Ringan">🌦️ Hujan Ringan</option><option value="Hujan Sedang">🌧️ Hujan Sedang</option>
+          <option value="Hujan Lebat">⛈️ Hujan Lebat</option><option value="Berangin">💨 Berangin</option>
+        </select></div>
+      <div><label class="text-xs font-semibold text-slate-600 mb-1 block">✅ Tindakan yang Dilakukan <span class="text-rose-500">*</span></label>
+        <textarea id="lpTindakan" rows="3" placeholder="Monitoring, koordinasi, patroli..." class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:bg-white focus:border-brand-500"></textarea></div>
+      <div><label class="text-xs font-semibold text-slate-600 mb-1 block">📌 Catatan Tambahan</label>
+        <input id="lpCatatan" type="text" placeholder="Opsional..." class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:bg-white focus:border-brand-500"></div>
+      <div><label class="text-xs font-semibold text-slate-600 mb-1 block">👤 Pelapor</label>
+        <input id="lpPelapor" type="text" value="${escapeHtml(currentUser.Nama || '')}" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:bg-white focus:border-brand-500"></div>
+      <button onclick="saveLaporanPiket()" class="w-full bg-brand-500 hover:bg-brand-600 text-white font-bold py-3 rounded-xl shadow-orange transition">📤 SIMPAN LAPORAN PIKET</button>
+    </div>`;
+  document.getElementById('modal').classList.remove('hidden');
+}
+
+function updateJamShift() {
+  const shift = document.getElementById('lpShift').value;
+  const map = { 'Sore (18:00-21:00)': ['18:00', '21:00'], 'Malam (21:00-23:59)': ['21:00', '23:59'] };
+  if (map[shift]) {
+    document.getElementById('lpJamMulai').value = map[shift][0];
+    document.getElementById('lpJamSelesai').value = map[shift][1];
+  }
+}
+
+function updateSelectedPetugas(inputEl) {
+  const checked = document.querySelectorAll('.petugas-cb:checked');
+  if (checked.length > 7) {
+    if (inputEl) inputEl.checked = false;
+    toast('Maksimal 7 petugas!', 'warning');
+    return;
+  }
+  selectedPetugas = Array.from(checked).map(cb => cb.value);
+  const el = document.getElementById('countPetugas');
+  if (el) {
+    el.textContent = `(${selectedPetugas.length}/7)`;
+    el.classList.toggle('text-rose-500', selectedPetugas.length === 7);
+  }
+}
+
+function toggleAllPetugas() {
+  const boxes = document.querySelectorAll('.petugas-cb');
+  const allChecked = Array.from(boxes).every(cb => cb.checked);
+  let count = 0;
+  boxes.forEach(cb => { cb.checked = !allChecked && count++ < 7; });
+  updateSelectedPetugas(null);
+}
+
+async function saveLaporanPiket() {
+  if (!canInputRelawanOrAdmin()) { toast('Hanya Relawan dan Admin yang diizinkan menyimpan laporan piket', 'error'); return; }
+  if (!selectedPetugas.length) { toast('Pilih minimal 1 petugas', 'warning'); return; }
+  const payload = {
+    Tanggal: document.getElementById('lpTgl').value,
+    Shift: document.getElementById('lpShift').value,
+    JamMulai: document.getElementById('lpJamMulai').value,
+    JamSelesai: document.getElementById('lpJamSelesai').value,
+    NamaPetugas: selectedPetugas.join(', '),
+    KondisiPosko: document.querySelector('input[name="kondisiPosko"]:checked')?.value || 'Normal',
+    KondisiCuaca: document.getElementById('lpCuaca').value,
+    Tindakan: document.getElementById('lpTindakan').value.trim(),
+    Catatan: document.getElementById('lpCatatan').value.trim(),
+    Pelapor: document.getElementById('lpPelapor').value.trim()
+  };
+  if (!payload.Tanggal || !payload.Tindakan) { toast('Tanggal & Tindakan wajib diisi', 'warning'); return; }
+  showLoading('Menyimpan laporan piket...');
+  try {
+    const res = await apiPost('addLaporanPiket', payload);
+    hideLoading();
+    if (res.ok) {
+      closeModal();
+      Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Laporan piket tersimpan.', timer: 1800, showConfirmButton: false });
+      loadLaporanPiket();
+    } else toast(res.msg || 'Gagal menyimpan', 'error');
+  } catch (e) {
+    hideLoading();
+    toast('Gagal terhubung ke server', 'error');
+  }
+}
+
+/* ================== AGENDA & KALENDER KEGIATAN ================== */
+const KATEGORI_AGENDA_STYLE = {
+  'Rapat':              { dot: 'bg-blue-600',    badge: 'bg-blue-100 text-blue-700',       border: 'border-l-blue-600' },
+  'Latihan/Simulasi':   { dot: 'bg-brand-500',   badge: 'bg-orange-100 text-orange-700',   border: 'border-l-brand-500' },
+  'Bakti Sosial':       { dot: 'bg-emerald-500', badge: 'bg-emerald-100 text-emerald-700', border: 'border-l-emerald-500' },
+  'Siaga/Operasional':  { dot: 'bg-rose-500',    badge: 'bg-rose-100 text-rose-700',       border: 'border-l-rose-500' },
+  'Lainnya':            { dot: 'bg-slate-400',   badge: 'bg-slate-100 text-slate-700',     border: 'border-l-slate-400' }
+};
+
+async function loadAgenda() {
+  document.getElementById('listAgenda').innerHTML = skeletonCards(3);
+  renderCalendar();
+  try {
+    const res = await apiGet('agenda');
+    dataCache.agenda = res.ok ? res.data : [];
+    renderCalendar();
+    renderAgendaList();
+    renderDashboardAgendaPreview();
+  } catch (e) {
+    document.getElementById('listAgenda').innerHTML = '<p class="text-rose-500 text-center py-6 text-sm">Gagal memuat agenda kegiatan</p>';
+  }
+}
+
+function changeCalendarMonth(delta) {
+  calMonth += delta;
+  if (calMonth < 0) { calMonth = 11; calYear--; }
+  if (calMonth > 11) { calMonth = 0; calYear++; }
+  selectedAgendaDate = '';
+  renderCalendar();
+  renderAgendaList();
+}
+
+function goTodayCalendar() {
+  const now = new Date();
+  calYear = now.getFullYear();
+  calMonth = now.getMonth();
+  selectedAgendaDate = formatYMD(now);
+  renderCalendar();
+  renderAgendaList();
+}
+
+function selectCalendarDate(dateStr) {
+  selectedAgendaDate = (selectedAgendaDate === dateStr) ? '' : dateStr;
+  renderCalendar();
+  renderAgendaList();
+}
+
+function clearAgendaDateFilter() {
+  selectedAgendaDate = '';
+  renderCalendar();
+  renderAgendaList();
+}
+
+function formatYMD(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function renderCalendar() {
+  const monthNames = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+  document.getElementById('calMonthLabel').textContent = `${monthNames[calMonth]} ${calYear}`;
+
+  const firstDay = new Date(calYear, calMonth, 1).getDay();
+  const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+  const todayStr = formatYMD(new Date());
+
+  const agendaMap = {};
+  (dataCache.agenda || []).forEach(ev => {
+    const tgl = String(ev.Tanggal || '').slice(0, 10);
+    if (!tgl) return;
+    if (!agendaMap[tgl]) agendaMap[tgl] = [];
+    agendaMap[tgl].push(ev);
+  });
+
+  const cells = [];
+  for (let i = 0; i < firstDay; i++) {
+    cells.push('<div class="h-12 sm:h-16 rounded-xl bg-slate-50/70"></div>');
+  }
+
+  for (let day = 1; day <= daysInMonth; day++) {
+    const dateStr = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    const events = agendaMap[dateStr] || [];
+    const isToday = dateStr === todayStr;
+    const isSelected = dateStr === selectedAgendaDate;
+
+    const dotsHtml = events.slice(0, 3).map(ev => {
+      const st = KATEGORI_AGENDA_STYLE[ev.Kategori] || KATEGORI_AGENDA_STYLE['Lainnya'];
+      return `<span class="w-1.5 h-1.5 rounded-full ${st.dot}"></span>`;
+    }).join('');
+    const moreDot = events.length > 3 ? `<span class="text-[9px] font-bold text-slate-400">+</span>` : '';
+
+    let cellCls = 'h-12 sm:h-16 rounded-xl border p-1.5 flex flex-col items-center justify-between transition cursor-pointer ';
+    if (isSelected) cellCls += 'bg-navy-900 text-white border-navy-900 shadow-md scale-[1.02]';
+    else if (isToday) cellCls += 'bg-brand-50 text-brand-700 border-brand-500 font-bold';
+    else cellCls += 'bg-white hover:bg-slate-50 border-slate-100 hover:border-brand-300 text-navy-900';
+
+    cells.push(`
+      <button type="button" onclick="selectCalendarDate('${dateStr}')" class="${cellCls}">
+        <span class="text-xs sm:text-sm font-bold leading-none mt-0.5 tabular">${day}</span>
+        <div class="flex items-center justify-center gap-0.5 h-2">
+          ${isSelected && events.length ? `<span class="text-[10px] font-bold text-orange-400">${events.length}</span>` : dotsHtml + moreDot}
+        </div>
+      </button>
+    `);
+  }
+
+  document.getElementById('calendarGrid').innerHTML = cells.join('');
+}
+
+function renderAgendaList() {
+  const listEl = document.getElementById('listAgenda');
+  const titleEl = document.getElementById('agendaListTitle');
+  const subEl = document.getElementById('agendaListSubtitle');
+  const clearBtn = document.getElementById('btnClearDateFilter');
+
+  const monthPrefix = `${calYear}-${String(calMonth + 1).padStart(2, '0')}`;
+  let filtered = [];
+
+  if (selectedAgendaDate) {
+    filtered = dataCache.agenda.filter(a => String(a.Tanggal || '').slice(0, 10) === selectedAgendaDate);
+    const dObj = new Date(selectedAgendaDate + 'T00:00:00');
+    titleEl.textContent = dObj.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' });
+    subEl.textContent = `${filtered.length} kegiatan terjadwal`;
+    clearBtn.classList.remove('hidden');
+  } else {
+    filtered = dataCache.agenda.filter(a => String(a.Tanggal || '').startsWith(monthPrefix));
+    titleEl.textContent = 'Agenda Bulan Ini';
+    subEl.textContent = `${filtered.length} kegiatan · klik tanggal untuk filter`;
+    clearBtn.classList.add('hidden');
+  }
+
+  filtered.sort((a, b) => `${a.Tanggal || ''} ${a.Jam || '00:00'}`.localeCompare(`${b.Tanggal || ''} ${b.Jam || '00:00'}`));
+
+  if (!filtered.length) {
+    const canAdd = canInputRelawanOrAdmin();
+    listEl.innerHTML = `
+      <div class="text-center py-10 bg-slate-50 rounded-2xl border border-dashed border-slate-200 px-4">
+        <p class="text-sm text-slate-400 font-medium">Belum ada rencana kegiatan</p>
+        ${canAdd ? `<button onclick="showModalAgenda('${selectedAgendaDate}')" class="mt-3 text-xs bg-brand-500 text-white font-bold px-4 py-2 rounded-xl hover:bg-brand-600 transition">+ Tambah di Tanggal Ini</button>` : ''}
+      </div>`;
+    return;
+  }
+
+  const isAdmin = String(currentUser?.Role || '').toLowerCase() === 'admin';
+
+  listEl.innerHTML = filtered.map(a => {
+    const st = KATEGORI_AGENDA_STYLE[a.Kategori] || KATEGORI_AGENDA_STYLE['Lainnya'];
+    const tglLabel = a.Tanggal ? new Date(a.Tanggal + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-';
+    return `
+      <div class="bg-slate-50 hover:bg-white rounded-2xl p-4 border border-slate-100 border-l-4 ${st.border} transition">
+        <div class="flex items-start justify-between gap-2 mb-1.5">
+          <span class="badge ${st.badge} text-[10px]">${escapeHtml(a.Kategori || 'Lainnya')}</span>
+          <span class="text-[11px] font-semibold text-slate-500">${escapeHtml(a.Status || 'Terjadwal')}</span>
+        </div>
+        <h4 class="font-bold text-navy-900 text-sm leading-snug">${escapeHtml(a.Judul || '-')}</h4>
+        <p class="text-xs text-slate-500 mt-1">📅 ${tglLabel} · 🕐 <span class="font-mono">${escapeHtml(a.Jam || '-')}</span></p>
+        ${a.Lokasi ? `<p class="text-xs text-slate-500 mt-0.5">📍 ${escapeHtml(a.Lokasi)}</p>` : ''}
+        ${a.PenanggungJawab ? `<p class="text-[11px] text-slate-500 mt-0.5">👤 PIC: <b class="text-navy-900">${escapeHtml(a.PenanggungJawab)}</b></p>` : ''}
+        ${a.Keterangan ? `<p class="text-[11px] text-slate-600 bg-white rounded-xl p-2.5 mt-2 border border-slate-100">${escapeHtml(a.Keterangan)}</p>` : ''}
+        ${isAdmin ? `<div class="flex justify-end mt-2.5 pt-2 border-t border-slate-200/70"><button onclick="deleteAgenda('${escapeHtml(a.ID)}')" class="text-[11px] font-bold text-rose-500 hover:text-rose-700">🗑️ Hapus</button></div>` : ''}
+      </div>`;
+  }).join('');
+}
+
+function showModalAgenda(defaultDate = '') {
+  if (!canInputRelawanOrAdmin()) {
+    Swal.fire({ icon: 'warning', title: 'Akses Dibatasi', text: 'Hanya akun Relawan dan Admin yang dapat menambah agenda kegiatan.', confirmButtonColor: '#F97316' });
+    return;
+  }
+
+  const initDate = defaultDate || formatYMD(new Date());
+  document.getElementById('modalTitle').textContent = '📅 Tambah Rencana Kegiatan';
+  document.getElementById('modalBody').innerHTML = `
+    <div class="space-y-3.5">
+      <div><label class="text-xs font-semibold text-slate-600 mb-1 block">Judul Kegiatan <span class="text-rose-500">*</span></label>
+        <input id="agJudul" type="text" placeholder="Contoh: Rapat Koordinasi Siaga Rob" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:bg-white focus:border-brand-500"></div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <div><label class="text-xs font-semibold text-slate-600 mb-1 block">Tanggal <span class="text-rose-500">*</span></label>
+          <input id="agTanggal" type="date" value="${initDate}" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-brand-500"></div>
+        <div><label class="text-xs font-semibold text-slate-600 mb-1 block">Jam</label>
+          <input id="agJam" type="time" value="19:30" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-brand-500"></div>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <div><label class="text-xs font-semibold text-slate-600 mb-1 block">Kategori</label>
+          <select id="agKategori" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-brand-500">
+            <option>Rapat</option><option>Latihan/Simulasi</option><option>Bakti Sosial</option><option>Siaga/Operasional</option><option>Lainnya</option>
+          </select></div>
+        <div><label class="text-xs font-semibold text-slate-600 mb-1 block">Status</label>
+          <select id="agStatus" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-brand-500">
+            <option>Terjadwal</option><option>Berlangsung</option><option>Selesai</option><option>Dibatalkan</option>
+          </select></div>
+      </div>
+      <div><label class="text-xs font-semibold text-slate-600 mb-1 block">Lokasi</label>
+        <input id="agLokasi" type="text" placeholder="Contoh: Posko Utama LRB-MDMC" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:bg-white focus:border-brand-500"></div>
+      <div><label class="text-xs font-semibold text-slate-600 mb-1 block">Penanggung Jawab (PIC)</label>
+        <input id="agPIC" type="text" value="${escapeHtml(currentUser.Nama || '')}" placeholder="Nama koordinator" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:bg-white focus:border-brand-500"></div>
+      <div><label class="text-xs font-semibold text-slate-600 mb-1 block">Keterangan / Agenda Pembahasan</label>
+        <textarea id="agKet" rows="3" placeholder="Rincian singkat kegiatan..." class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:bg-white focus:border-brand-500"></textarea></div>
+      <button onclick="saveAgenda()" class="w-full bg-brand-500 hover:bg-brand-600 text-white font-bold py-3 rounded-xl shadow-orange transition">💾 SIMPAN AGENDA</button>
+    </div>`;
+  document.getElementById('modal').classList.remove('hidden');
+}
+
+async function saveAgenda() {
+  const payload = {
+    Judul: document.getElementById('agJudul').value.trim(),
+    Tanggal: document.getElementById('agTanggal').value,
+    Jam: document.getElementById('agJam').value,
+    Kategori: document.getElementById('agKategori').value,
+    Status: document.getElementById('agStatus').value,
+    Lokasi: document.getElementById('agLokasi').value.trim(),
+    PenanggungJawab: document.getElementById('agPIC').value.trim(),
+    Keterangan: document.getElementById('agKet').value.trim(),
+    CreatedBy: currentUser.Nama || 'Unknown'
+  };
+  if (!payload.Judul || !payload.Tanggal) { toast('Judul dan Tanggal wajib diisi', 'warning'); return; }
+  showLoading('Menyimpan rencana kegiatan...');
+  try {
+    const res = await apiPost('addAgenda', payload);
+    hideLoading();
+    if (res.ok) {
+      closeModal();
+      const parts = payload.Tanggal.split('-');
+      if (parts.length === 3) {
+        calYear = parseInt(parts[0], 10);
+        calMonth = parseInt(parts[1], 10) - 1;
+        selectedAgendaDate = payload.Tanggal;
+      }
+      Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Agenda kegiatan ditambahkan.', timer: 1800, showConfirmButton: false });
+      loadAgenda();
+    } else toast(res.msg || 'Gagal menyimpan agenda', 'error');
+  } catch (e) {
+    hideLoading();
+    toast('Gagal terhubung ke server', 'error');
+  }
+}
+
+async function deleteAgenda(id) {
+  const conf = await Swal.fire({
+    title: 'Hapus Agenda?',
+    text: 'Rencana kegiatan ini akan dihapus permanen.',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#E11D48',
+    cancelButtonColor: '#64748B',
+    confirmButtonText: 'Ya, Hapus',
+    cancelButtonText: 'Batal'
+  });
+  if (!conf.isConfirmed) return;
+  showLoading('Menghapus agenda...');
+  try {
+    const res = await apiPost('deleteAgenda', {}, id);
+    hideLoading();
+    if (res.ok) {
+      toast('Agenda dihapus', 'success');
+      loadAgenda();
+    } else toast(res.msg || 'Gagal menghapus agenda', 'error');
+  } catch (e) {
+    hideLoading();
+    toast('Gagal terhubung ke server', 'error');
+  }
+}
+
+/* ================== PETA RAWAN BENCANA INTERAKTIF ================== */
+let mapBencana = null;
+let layerGroups = { banjir: null, longsor: null, gempa: null, inarisk: null };
+let layerStatus = { banjir: true, longsor: true, gempa: true, inarisk: false };
+
+function initPetaBencana() {
+  const el = document.getElementById('petaBencana');
+  if (!el || mapBencana) return;
+
+  mapBencana = L.map('petaBencana').setView([-6.8888, 109.6753], 12);
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap | LRB-MDMC Pekalongan',
+    maxZoom: 19
+  }).addTo(mapBencana);
+
+  layerGroups.banjir = L.layerGroup([
+    L.circle([-6.8625, 109.6765], {
+      color: '#e11d48', fillColor: '#f43f5e', fillOpacity: 0.35, radius: 1300
+    }).bindPopup('<b>Zona Merah Banjir / Rob</b><br>Pekalongan Utara (Panjangwetan, Bandengan, Krapyak)<br><span style="color:#e11d48;font-weight:bold;">Tingkat Risiko: Tinggi</span>'),
+    L.circle([-6.8780, 109.6920], {
+      color: '#e11d48', fillColor: '#f43f5e', fillOpacity: 0.3, radius: 950
+    }).bindPopup('<b>Zona Merah Banjir / Rob</b><br>Pekalongan Timur (Degayu, Klego)<br><span style="color:#e11d48;font-weight:bold;">Tingkat Risiko: Tinggi</span>'),
+    L.circle([-6.8895, 109.6560], {
+      color: '#f97316', fillColor: '#fb923c', fillOpacity: 0.25, radius: 750
+    }).bindPopup('<b>Zona Waspada Genangan</b><br>Pekalongan Barat (Tirto, Pasirkratonkramat)<br><span style="color:#ea580c;font-weight:bold;">Tingkat Risiko: Sedang</span>')
+  ]).addTo(mapBencana);
+
+  layerGroups.longsor = L.layerGroup([
+    L.circle([-6.9420, 109.6680], {
+      color: '#d97706', fillColor: '#f59e0b', fillOpacity: 0.3, radius: 1000
+    }).bindPopup('<b>Zona Rawan Tanah Longsor</b><br>Wilayah Selatan &amp; Lereng (Perbatasan Pekalongan Selatan)<br><span style="color:#b45309;font-weight:bold;">Tingkat Risiko: Sedang-Tinggi</span>')
+  ]).addTo(mapBencana);
+
+  layerGroups.gempa = L.layerGroup().addTo(mapBencana);
+
+  layerGroups.inarisk = L.tileLayer.wms('https://gis.bnpb.go.id/server/services/inarisk/layer_bahaya_banjir/MapServer/WMSServer', {
+    layers: '0',
+    format: 'image/png',
+    transparent: true,
+    opacity: 0.55,
+    attribution: 'InaRISK BNPB'
+  });
+
+  loadGempaBMKG();
+}
+
+function toggleHazardLayer(name, btn) {
+  if (!mapBencana || !layerGroups[name]) return;
+  layerStatus[name] = !layerStatus[name];
+
+  if (layerStatus[name]) {
+    mapBencana.addLayer(layerGroups[name]);
+    btn.classList.remove('bg-slate-100', 'text-slate-600', 'border', 'border-slate-200');
+    const activeColors = {
+      banjir: ['bg-rose-600', 'text-white'],
+      longsor: ['bg-amber-500', 'text-white'],
+      gempa: ['bg-indigo-600', 'text-white'],
+      inarisk: ['bg-emerald-600', 'text-white']
+    };
+    btn.classList.add(...(activeColors[name] || ['bg-navy-900', 'text-white']));
+  } else {
+    mapBencana.removeLayer(layerGroups[name]);
+    btn.classList.remove('bg-rose-600', 'bg-amber-500', 'bg-indigo-600', 'bg-emerald-600', 'text-white');
+    btn.classList.add('bg-slate-100', 'text-slate-600', 'border', 'border-slate-200');
+  }
+}
+
+async function loadGempaBMKG() {
+  const infoEl = document.getElementById('infoGempaBMKG');
+  try {
+    const res = await fetch('https://data.bmkg.go.id/DataMKG/TEWS/autogempa.json');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const json = await res.json();
+    const g = json.Infogempa.gempa;
+
+    const parseCoord = (str) => {
+      const val = parseFloat(str);
+      return (str.includes('LS') || str.includes('BB')) ? -val : val;
+    };
+    const lat = parseCoord(g.Lintang);
+    const lon = parseCoord(g.Bujur);
+
+    if (layerGroups.gempa) {
+      layerGroups.gempa.clearLayers();
+      L.circleMarker([lat, lon], {
+        radius: 10, color: '#4338ca', fillColor: '#6366f1', fillOpacity: 0.75, weight: 2
+      })
+      .bindPopup(`
+        <b>Gempa Terkini (BMKG)</b><br>
+        Magnitudo: <b>${escapeHtml(g.Magnitude)} SR</b><br>
+        Kedalaman: ${escapeHtml(g.Kedalaman)}<br>
+        Waktu: ${escapeHtml(g.Tanggal)}, ${escapeHtml(g.Jam)}<br>
+        Lokasi: ${escapeHtml(g.Wilayah)}<br>
+        Potensi: <b>${escapeHtml(g.Potensi)}</b>
+      `)
+      .addTo(layerGroups.gempa);
+    }
+
+    if (infoEl) {
+      infoEl.className = 'mt-3 p-3 rounded-2xl bg-indigo-50/75 border border-indigo-100 text-xs text-indigo-900 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 max-w-full overflow-hidden';
+      infoEl.innerHTML = `
+        <div class="min-w-0 flex-1 break-words">
+          <span class="font-bold text-indigo-800">📳 Gempa Terkini BMKG:</span>
+          <b>M ${escapeHtml(g.Magnitude)}</b> · ${escapeHtml(g.Kedalaman)} · ${escapeHtml(g.Wilayah)} (${escapeHtml(g.Tanggal)} ${escapeHtml(g.Jam)})
+        </div>
+        <span class="block w-full sm:w-auto sm:max-w-[260px] shrink-0 px-2.5 py-1.5 rounded-xl bg-white border border-indigo-200 font-semibold text-indigo-700 break-words leading-snug">
+          ${escapeHtml(g.Potensi)}
+        </span>`;
+    }
+  } catch (e) {
+    if (infoEl) {
+      infoEl.innerHTML = `<span class="text-slate-500">⚠️ Data gempa BMKG sementara tidak dapat dimuat (cek koneksi/CORS).</span>`;
+    }
+  }
+}
+
+/* ================== INIT ================== */
+window.addEventListener('load', () => {
+  const saved = sessionStorage.getItem('lrb_user');
+  if (saved) {
+    try { currentUser = JSON.parse(saved); showApp(); } catch { sessionStorage.removeItem('lrb_user'); }
+  }
+  const now = new Date();
+  now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+  document.getElementById('lapTanggal').value = now.toISOString().slice(0, 16);
+});
+</script>
+</body>
+</html>
